@@ -14,11 +14,6 @@ describe("splitImplantStaffNames", () => {
     ]);
   });
 
-  it("兼容加号与顿号", () => {
-    expect(splitImplantStaffNames("卢+许")).toEqual(["卢", "许"]);
-    expect(splitImplantStaffNames("陈美珍、卢彤")).toEqual(["陈美珍", "卢彤"]);
-  });
-
   it("空值返回空数组", () => {
     expect(splitImplantStaffNames(null)).toEqual([]);
     expect(splitImplantStaffNames("  ")).toEqual([]);

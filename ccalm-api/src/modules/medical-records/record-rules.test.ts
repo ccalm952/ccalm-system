@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   hasTreatment,
+  isTreatmentRequired,
   MEDICAL_RECORD_FIELDS,
   normalizePlanItems,
   normalizePlanLinks,
@@ -265,6 +266,15 @@ describe("hasTreatment", () => {
   it("至少一条有内容才算填了处置", () => {
     expect(hasTreatment([{ teeth: "11", text: "" }])).toBe(false);
     expect(hasTreatment([{ teeth: "", text: "种植拆线" }])).toBe(true);
+  });
+});
+
+describe("isTreatmentRequired", () => {
+  it("仅复诊 / 正畸复诊必填", () => {
+    expect(isTreatmentRequired("first")).toBe(false);
+    expect(isTreatmentRequired("orthoFirst")).toBe(false);
+    expect(isTreatmentRequired("return")).toBe(true);
+    expect(isTreatmentRequired("orthoReturn")).toBe(true);
   });
 });
 

@@ -191,7 +191,7 @@ function parseCanals(text: string): {
 /**
  * 解析处置文本为按牙位分组的根管组，每个牙位一行：
  * 「根备 36 近颊18 近舌17\n37 近颊18」→ 36、37 两组，36 组前面带「根备」。
- * 牙位后也兼容旧的「：」，行间也兼容旧的「；」；没有牙位前缀的旧文本会解析成 tooth 为空的一组。
+ * 行分隔只认换行；牙位后只认空格（旧「：」「；」靠迁移改库）。
  */
 export function parseCanalGroups(text: string): {
   prefix: string;
@@ -199,10 +199,10 @@ export function parseCanalGroups(text: string): {
 } {
   const groups: RootCanalGroup[] = [];
   const prefixParts: string[] = [];
-  for (const rawPart of text.split(/[\n\r；;]+/)) {
+  for (const rawPart of text.split(/[\n\r]+/)) {
     const part = rawPart.trim();
     if (!part) continue;
-    const label = /^(\d{1,2})(?:\s*[:：]\s*|\s+)/.exec(part);
+    const label = /^(\d{1,2})\s+/.exec(part);
     const tooth = label?.[1] ?? "";
     const { before, after, canals } = parseCanals(
       label ? part.slice(label[0].length) : part,

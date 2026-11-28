@@ -24,11 +24,15 @@ import {
 import { UpdateImplantPatientDto } from "./dto/update-patient.dto";
 import { UpdateImplantVisitDto } from "./dto/update-visit.dto";
 import {
+  buildImplantAdvice,
   buildImplantTreatmentEntries,
-  IMPLANT_EMR_REMARK,
+  formatImplantPhase2Remark,
   implantEmrDoctor,
   implantEmrNurse,
+  isImplantManagedRemark,
   matchPlanItemForImplant,
+  normalizeImplantEmrTemplate,
+  type ImplantEmrTemplate,
 } from "./implant-emr";
 import { planGroupLabel } from "../medical-records/record-rules";
 import {
@@ -57,7 +61,8 @@ export type ImplantRecordRow = {
   toothNo: string | null;
   implantBrand: string | null;
   implantModel: string | null;
-  toothRemark: string | null;
+  abutment: string | null;
+  graft: string | null;
 };
 
 @Injectable()
@@ -125,7 +130,8 @@ export class ImplantService {
         toothNo: t.toothNo,
         implantBrand: t.implantBrand,
         implantModel: t.implantModel,
-        toothRemark: t.toothRemark,
+        abutment: t.abutment,
+        graft: t.graft,
       };
     });
   }
@@ -145,7 +151,8 @@ export class ImplantService {
           x.toothNo?.trim() ||
           x.implantModel?.trim() ||
           x.implantBrand?.trim() ||
-          x.toothRemark?.trim()
+          x.abutment?.trim() ||
+          x.graft?.trim()
         )?.length,
     );
     if (!teethPayload.length)
@@ -178,7 +185,8 @@ export class ImplantService {
               toothNo: t.toothNo?.trim() || null,
               implantBrand: t.implantBrand?.trim() || null,
               implantModel: t.implantModel?.trim() || null,
-              toothRemark: t.toothRemark?.trim() || null,
+              abutment: t.abutment?.trim() || null,
+              graft: t.graft?.trim() || null,
             })),
           },
         },
@@ -198,6 +206,7 @@ export class ImplantService {
         patientVisitId: patientVisit.id,
         doctor,
         nurse: implantEmrNurse(visit.staff),
+        emrTemplate: normalizeImplantEmrTemplate(dto.emrTemplate),
       });
 
       await this.consumePending(
@@ -339,6 +348,12 @@ export class ImplantService {
     if (!visit) throw new NotFoundException("就诊记录不存在");
 
     const toothId = dto.toothId;
+    if (dto.remark !== undefined) {
+      const phase2 = dto.remark?.trim() || "";
+      if (phase2 && !/^\d+$/.test(phase2)) {
+        throw new BadRequestException("二期只能填写数字（月数）");
+      }
+    }
 
     return this.prisma.$transaction(async (tx) => {
       if (dto.patientId != null && dto.patientId !== visit.patientId) {
@@ -358,7 +373,9 @@ export class ImplantService {
         data: {
           ...(dto.visitDate != null ? { visitDate: dto.visitDate } : {}),
           ...(dto.doctor !== undefined ? { doctor: dto.doctor } : {}),
-          ...(dto.remark !== undefined ? { remark: dto.remark } : {}),
+          ...(dto.remark !== undefined
+            ? { remark: dto.remark?.trim() || null }
+            : {}),
           ...(dto.staff !== undefined ? { staff: dto.staff } : {}),
         },
       });
@@ -378,9 +395,8 @@ export class ImplantService {
             ...(dto.implantModel !== undefined
               ? { implantModel: dto.implantModel }
               : {}),
-            ...(dto.toothRemark !== undefined
-              ? { toothRemark: dto.toothRemark }
-              : {}),
+            ...(dto.abutment !== undefined ? { abutment: dto.abutment } : {}),
+            ...(dto.graft !== undefined ? { graft: dto.graft } : {}),
           },
         });
         if (dto.toothNo) {
@@ -400,6 +416,7 @@ export class ImplantService {
       const nurse = implantEmrNurse(
         dto.staff !== undefined ? dto.staff : visit.staff,
       );
+      const emrTemplate = normalizeImplantEmrTemplate(dto.emrTemplate);
 
       if (dto.visitDate != null && dto.visitDate !== visit.visitDate) {
         await this.cleanupImplantVisitRecord(
@@ -414,6 +431,7 @@ export class ImplantService {
           visit.visitDate,
           doctor,
           nurse,
+          emrTemplate,
         );
         const patientVisit = await this.ensureVisitRecord(tx, {
           patientId: visit.patientId,
@@ -428,6 +446,7 @@ export class ImplantService {
           patientVisitId: patientVisit.id,
           doctor,
           nurse,
+          emrTemplate,
         });
       } else {
         await this.syncImplantTeeth(tx, visit.patientId, nextDate);
@@ -437,6 +456,7 @@ export class ImplantService {
           nextDate,
           doctor,
           nurse,
+          emrTemplate,
         );
       }
 
@@ -445,7 +465,10 @@ export class ImplantService {
   }
 
   /** 在已有就诊下追加一条牙位（用于种植记录页编辑弹窗「新增一行」） */
-  async appendToothToVisit(visitId: number, dto: ImplantToothInputDto) {
+  async appendToothToVisit(
+    visitId: number,
+    dto: ImplantToothInputDto & { emrTemplate?: ImplantEmrTemplate },
+  ) {
     const visit = await this.prisma.implantVisit.findUnique({
       where: { id: visitId },
     });
@@ -454,10 +477,12 @@ export class ImplantService {
     const toothNo = dto.toothNo?.trim();
     const implantBrand = dto.implantBrand?.trim();
     const implantModel = dto.implantModel?.trim();
-    const toothRemark = dto.toothRemark?.trim();
-    if (!toothNo && !implantBrand && !implantModel && !toothRemark) {
+    const abutment = dto.abutment?.trim();
+    const graft = dto.graft?.trim();
+    if (!toothNo && !implantBrand && !implantModel && !abutment && !graft) {
       throw new BadRequestException("请至少填写牙位或植体信息");
     }
+    const emrTemplate = normalizeImplantEmrTemplate(dto.emrTemplate);
 
     return this.prisma.$transaction(async (tx) => {
       const tooth = await tx.implantTooth.create({
@@ -466,7 +491,8 @@ export class ImplantService {
           toothNo: toothNo || null,
           implantBrand: implantBrand || null,
           implantModel: implantModel || null,
-          toothRemark: toothRemark || null,
+          abutment: abutment || null,
+          graft: graft || null,
         },
       });
       await this.consumePending(tx, visit.patientId, visit.visitDate, [
@@ -479,16 +505,22 @@ export class ImplantService {
         visit.visitDate,
         implantEmrDoctor(visit.doctor),
         implantEmrNurse(visit.staff),
+        emrTemplate,
       );
       return tooth;
     });
   }
 
-  async deleteVisitRow(visitId: number, toothId?: number | null) {
+  async deleteVisitRow(
+    visitId: number,
+    toothId?: number | null,
+    emrTemplateRaw?: string | null,
+  ) {
     const visit = await this.prisma.implantVisit.findUnique({
       where: { id: visitId },
     });
     if (!visit) throw new NotFoundException("就诊记录不存在");
+    const emrTemplate = normalizeImplantEmrTemplate(emrTemplateRaw);
 
     await this.prisma.$transaction(async (tx) => {
       if (toothId != null) {
@@ -512,6 +544,7 @@ export class ImplantService {
         visit.visitDate,
         implantEmrDoctor(visit.doctor),
         implantEmrNurse(visit.staff),
+        emrTemplate,
       );
     });
     return { ok: true };
@@ -552,9 +585,16 @@ export class ImplantService {
     });
     if (left > 0) return;
 
-    await tx.medicalRecord.deleteMany({
-      where: { patientId, visitDate, remark: IMPLANT_EMR_REMARK },
+    const dayRecords = await tx.medicalRecord.findMany({
+      where: { patientId, visitDate },
+      select: { id: true, remark: true },
     });
+    const managedIds = dayRecords
+      .filter((r) => isImplantManagedRemark(r.remark))
+      .map((r) => r.id);
+    if (managedIds.length) {
+      await tx.medicalRecord.deleteMany({ where: { id: { in: managedIds } } });
+    }
 
     const visit = await tx.patientVisit.findFirst({
       where: { patientId, visitDate, remark: IMPLANT_VISIT_REMARK },
@@ -576,6 +616,7 @@ export class ImplantService {
     visitDate: string,
     doctor: string,
     nurse: string,
+    emrTemplate: ImplantEmrTemplate = normalizeImplantEmrTemplate(null),
   ) {
     const left = await tx.implantVisit.count({
       where: { patientId, visitDate },
@@ -609,10 +650,11 @@ export class ImplantService {
       patientVisitId: patientVisit.id,
       doctor,
       nurse,
+      emrTemplate,
     });
   }
 
-  /** 仅覆盖「从种植记录自动生成」的病历；已有人工病历则不碰 */
+  /** 覆盖种植就诊上的自动/二期备注病历；已有无关人工病历则不碰 */
   private async upsertImplantMedicalRecord(
     tx: Prisma.TransactionClient,
     params: {
@@ -621,9 +663,17 @@ export class ImplantService {
       patientVisitId: number;
       doctor: string;
       nurse: string;
+      emrTemplate?: ImplantEmrTemplate;
     },
   ) {
-    const { patientId, visitDate, patientVisitId, doctor, nurse } = params;
+    const {
+      patientId,
+      visitDate,
+      patientVisitId,
+      doctor,
+      nurse,
+      emrTemplate = normalizeImplantEmrTemplate(null),
+    } = params;
     const implantRows = await tx.implantVisit.findMany({
       where: { patientId, visitDate },
       include: {
@@ -634,14 +684,30 @@ export class ImplantService {
       orderBy: { id: "asc" },
     });
     const implantTeeth = implantRows.flatMap((r) => r.teeth);
-    const treatment = buildImplantTreatmentEntries(implantTeeth);
+    const treatment = buildImplantTreatmentEntries(implantTeeth, emrTemplate);
     if (!treatment.length) return;
+    const phase2Months =
+      implantRows.map((r) => r.remark?.trim() ?? "").find((r) => /^\d+$/.test(r)) ??
+      "";
+    const advice = buildImplantAdvice(emrTemplate, phase2Months);
+    const emrBody = {
+      chiefComplaint: "",
+      presentIllness: "",
+      oralExam: [],
+      auxiliaryExam: "",
+      diagnosis: [],
+      treatment,
+      advice,
+      remark: formatImplantPhase2Remark(phase2Months),
+    };
 
     const onVisit = await tx.medicalRecord.findMany({
       where: { visitId: patientVisitId },
       select: { id: true, remark: true },
     });
-    const auto = onVisit.find((r) => r.remark === IMPLANT_EMR_REMARK);
+    const auto =
+      onVisit.find((r) => isImplantManagedRemark(r.remark)) ??
+      (onVisit.length === 1 ? onVisit[0] : undefined);
     if (!auto && onVisit.length > 0) return;
 
     let recordId: number;
@@ -652,8 +718,7 @@ export class ImplantService {
           visitDate,
           doctor,
           nurse,
-          treatment,
-          remark: IMPLANT_EMR_REMARK,
+          ...emrBody,
         },
       });
       recordId = auto.id;
@@ -667,8 +732,7 @@ export class ImplantService {
           visitTime: "",
           doctor,
           nurse,
-          treatment,
-          remark: IMPLANT_EMR_REMARK,
+          ...emrBody,
         },
       });
       recordId = created.id;

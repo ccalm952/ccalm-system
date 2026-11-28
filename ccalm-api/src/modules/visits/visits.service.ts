@@ -46,13 +46,13 @@ export class VisitsService {
       kind: v.kind,
       status: v.status,
       doctor: v.doctor,
-      /** 就诊表无护士字段；有关联病历时取病历配台展示（顿号改全角逗号） */
+      /** 就诊表无护士字段；有关联病历时取病历配台（只认全角逗号） */
       nurse: (() => {
         const raw =
           v.medicalRecords.map((r) => r.nurse.trim()).find(Boolean) ?? "";
         if (!raw) return "";
         return raw
-          .split(/[、,，+\s]+/)
+          .split("，")
           .map((s) => s.trim())
           .filter(Boolean)
           .join("，");

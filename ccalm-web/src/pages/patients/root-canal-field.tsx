@@ -109,7 +109,6 @@ export function RootCanalField({
   function apply(nextSlots: RootCanal[]) {
     const canals = nextSlots.filter((c) => c.name.trim() && c.length !== "");
     const others: RootCanalGroup[] = [];
-    const used = new Set<string>([currentTooth]);
     for (const g of groups) {
       if (g === group) continue;
       if (!multi) {
@@ -117,14 +116,6 @@ export function RootCanalField({
         continue;
       }
       if (g.tooth === currentTooth) continue;
-      if (!g.tooth) {
-        // 旧文本里没有牙位前缀的组，按牙位顺序补上标签，避免丢数据
-        const free = fdis.map(String).find((t) => !used.has(t));
-        if (!free) continue;
-        used.add(free);
-        others.push({ ...g, tooth: free });
-        continue;
-      }
       others.push(g);
     }
     const nextGroups = canals.length

@@ -105,3 +105,17 @@ export function todayVisitRow(
         detail: row.kind,
       };
 }
+
+/**
+ * 待完成疗程的「上次就诊」：取该患者全部就诊中最晚一天。
+ * 不限是否挂到本疗程计划，避免复诊未挂接时仍显示初诊日。
+ */
+export function courseLastVisitDate(
+  firstVisitDate: string,
+  patientLatestVisitDate: string | null | undefined,
+): string {
+  if (!patientLatestVisitDate) return firstVisitDate;
+  return patientLatestVisitDate > firstVisitDate
+    ? patientLatestVisitDate
+    : firstVisitDate;
+}

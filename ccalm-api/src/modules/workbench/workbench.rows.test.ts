@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { todayVisitRow, type TodayVisitSource } from "./workbench.rows";
+import {
+  courseLastVisitDate,
+  todayVisitRow,
+  type TodayVisitSource,
+} from "./workbench.rows";
 
 const patient = { name: "林鑫棣", phone: "15359575597", chartNo: "260837" };
 
@@ -147,5 +151,20 @@ describe("todayVisitRow", () => {
       teeth: ["14", "15", "17"],
       status: "completed",
     });
+  });
+});
+
+describe("courseLastVisitDate", () => {
+  it("无患者就诊时退回初诊日", () => {
+    expect(courseLastVisitDate("2021-09-04", null)).toBe("2021-09-04");
+    expect(courseLastVisitDate("2021-09-04", undefined)).toBe("2021-09-04");
+  });
+
+  it("取患者更晚的就诊日，不依赖是否挂到本疗程", () => {
+    expect(courseLastVisitDate("2021-09-04", "2026-06-11")).toBe("2026-06-11");
+  });
+
+  it("患者最近就诊早于初诊时仍用初诊日", () => {
+    expect(courseLastVisitDate("2024-08-07", "2021-10-16")).toBe("2024-08-07");
   });
 });

@@ -119,6 +119,13 @@ export const MEDICAL_RECORD_FIELDS: Record<
   orthoReturn: RETURN_FIELDS,
 };
 
+export function medicalRecordFieldLabel(
+  field: MedicalRecordField,
+  _type?: MedicalRecordType,
+): string {
+  return MEDICAL_RECORD_FIELD_LABELS[field];
+}
+
 export function isEntryField(
   field: MedicalRecordField,
 ): field is MedicalRecordEntryField {
@@ -127,6 +134,11 @@ export function isEntryField(
 
 export function hasTreatment(entries: ToothEntry[]): boolean {
   return entries.some((e) => e.text.trim() !== "");
+}
+
+/** 复诊 / 正畸复诊必须有处置；初诊可只写治疗计划（与后端 record-rules 一致） */
+export function isTreatmentRequired(type: MedicalRecordType): boolean {
+  return type === "return" || type === "orthoReturn";
 }
 
 export function cleanToothEntries(entries: ToothEntry[]): ToothEntry[] {

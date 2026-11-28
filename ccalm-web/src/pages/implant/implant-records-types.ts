@@ -14,7 +14,8 @@ export type ImplantRecordRow = {
   toothNo: string | null;
   implantBrand: string | null;
   implantModel: string | null;
-  toothRemark: string | null;
+  abutment: string | null;
+  graft: string | null;
 };
 
 export type ImplantRecordsVisitDialogState =

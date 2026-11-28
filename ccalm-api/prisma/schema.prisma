@@ -549,7 +549,10 @@ model ImplantTooth {
   toothNo      String?
   implantBrand String?
   implantModel String?
-  toothRemark  String?
+  /// 螺丝/基台（覆盖螺丝 / 型号等）
+  abutment     String?
+  /// 植骨
+  graft        String?
 
   @@index([visitId])
 }

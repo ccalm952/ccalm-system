@@ -21,7 +21,7 @@ import { formatMoney, sumMoney } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import {
   isEntryField,
-  MEDICAL_RECORD_FIELD_LABELS,
+  medicalRecordFieldLabel,
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordField,
   medicalRecordTypeLabel,
@@ -396,7 +396,7 @@ function RecordBody({
     if (content) {
       rows.push({
         key: field,
-        label: MEDICAL_RECORD_FIELD_LABELS[field],
+        label: medicalRecordFieldLabel(field, record.type),
         content,
       });
     }

@@ -265,6 +265,11 @@ export function hasTreatment(entries: ToothEntry[]): boolean {
   return entries.some((e) => e.text !== "");
 }
 
+/** 复诊 / 正畸复诊必须有处置；初诊可只写治疗计划 */
+export function isTreatmentRequired(type: MedicalRecordType): boolean {
+  return type === "return" || type === "orthoReturn";
+}
+
 /** 存在病历 JSON 列里的牙位字段；治疗计划单独存成计划行 */
 const RECORD_JSON_ENTRY_FIELDS = [
   "oralExam",

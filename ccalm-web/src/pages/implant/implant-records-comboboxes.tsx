@@ -72,3 +72,77 @@ export function ToothModelCombobox({
     </Combobox>
   );
 }
+
+/** 螺丝/基台（覆盖螺丝 / 型号等） */
+export function ToothAbutmentCombobox({
+  options,
+  implantModel,
+  value,
+  onValueChange,
+}: {
+  options: string[];
+  implantModel: string;
+  value: string;
+  onValueChange: (v: string) => void;
+}) {
+  const disabled = !implantModel.trim();
+  const items =
+    value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <Combobox
+      items={items}
+      value={value || null}
+      onValueChange={(v) => onValueChange(v ?? "")}
+    >
+      <ComboboxInput
+        placeholder={disabled ? "请先选择植体" : "螺丝/基台"}
+        disabled={disabled}
+      />
+      <ComboboxContent>
+        <ComboboxEmpty>暂无选项</ComboboxEmpty>
+        <ComboboxList>
+          {(item: string) => (
+            <ComboboxItem key={item} value={item}>
+              {item}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+/** 植骨（空表示未植骨） */
+export function ToothGraftCombobox({
+  options,
+  value,
+  onValueChange,
+}: {
+  options: readonly string[];
+  value: string;
+  onValueChange: (v: string) => void;
+}) {
+  const items =
+    value && !(options as readonly string[]).includes(value)
+      ? [value, ...options]
+      : [...options];
+  return (
+    <Combobox
+      items={items}
+      value={value || null}
+      onValueChange={(v) => onValueChange(v ?? "")}
+    >
+      <ComboboxInput placeholder="植骨" />
+      <ComboboxContent>
+        <ComboboxEmpty>无选项</ComboboxEmpty>
+        <ComboboxList>
+          {(item: string) => (
+            <ComboboxItem key={item} value={item}>
+              {item}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}

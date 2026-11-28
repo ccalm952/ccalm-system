@@ -12,7 +12,11 @@ import {
   daysSinceVisit,
   isOrthodonticsFollowUpDue,
 } from "../orthodontics/follow-up";
-import { todayVisitRow, type TodayVisitRow } from "./workbench.rows";
+import {
+  courseLastVisitDate,
+  todayVisitRow,
+  type TodayVisitRow,
+} from "./workbench.rows";
 
 @Injectable()
 export class WorkbenchService {
@@ -125,6 +129,21 @@ export class WorkbenchService {
         (a, b) => (b.daysSinceLastVisit ?? 0) - (a.daysSinceLastVisit ?? 0),
       );
 
+    const coursePatientIds = [
+      ...new Set(openCourses.map((r) => r.patientId)),
+    ];
+    const latestVisitRows =
+      coursePatientIds.length === 0
+        ? []
+        : await this.prisma.patientVisit.groupBy({
+            by: ["patientId"],
+            where: { patientId: { in: coursePatientIds } },
+            _max: { visitDate: true },
+          });
+    const latestVisitByPatient = new Map(
+      latestVisitRows.map((row) => [row.patientId, row._max.visitDate]),
+    );
+
     const pendingCourses = openCourses
       .map((r) => {
         const items = r.planItems.map((i) => ({
@@ -137,9 +156,10 @@ export class WorkbenchService {
             })),
           ),
         }));
-        const lastVisitDate = r.planItems
-          .flatMap((i) => i.followUps.map((f) => f.record.visitDate))
-          .reduce((max, d) => (d > max ? d : max), r.visitDate);
+        const lastVisitDate = courseLastVisitDate(
+          r.visitDate,
+          latestVisitByPatient.get(r.patientId),
+        );
         return { r, items, lastVisitDate };
       })
       .filter(

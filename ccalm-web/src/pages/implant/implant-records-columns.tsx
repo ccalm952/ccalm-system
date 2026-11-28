@@ -3,9 +3,11 @@ import {
   tableFeatures,
   type ColumnDef,
 } from "@tanstack/react-table";
+import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ROUTES } from "@/config/routes";
 
 import type {
   ImplantRecordRow,
@@ -66,7 +68,24 @@ export function createImplantRecordsColumns(
         );
       },
     },
-    { id: "patientName", accessorKey: "patientName", header: "姓名" },
+    {
+      id: "patientName",
+      accessorKey: "patientName",
+      header: "姓名",
+      cell: ({ row }) => (
+        <Button
+          variant="link"
+          nativeButton={false}
+          render={
+            <Link to={ROUTES.patients.detail(row.original.patientId)} />
+          }
+          onClick={(event) => event.stopPropagation()}
+        >
+          {row.original.patientName}
+        </Button>
+      ),
+    },
+
     { id: "phone", accessorKey: "phone", header: "手机" },
     { id: "visitDate", accessorKey: "visitDate", header: "日期" },
     {
@@ -99,9 +118,15 @@ export function createImplantRecordsColumns(
       cell: ({ getValue }) => (getValue() as string | null) ?? "",
     },
     {
-      id: "toothRemark",
-      accessorKey: "toothRemark",
-      header: "备注",
+      id: "abutment",
+      accessorKey: "abutment",
+      header: "螺丝/基台",
+      cell: ({ getValue }) => (getValue() as string | null) ?? "",
+    },
+    {
+      id: "graft",
+      accessorKey: "graft",
+      header: "植骨",
       cell: ({ getValue }) => (getValue() as string | null) ?? "",
     },
     {
