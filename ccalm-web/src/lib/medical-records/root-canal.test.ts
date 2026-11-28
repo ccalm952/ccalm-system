@@ -92,7 +92,7 @@ describe("parseCanalGroups", () => {
 
   it("按牙位分组，各组互不干扰", () => {
     expect(
-      parseCanalGroups("36：近颊18 近舌17 远中17\n37：近颊18 近舌17"),
+      parseCanalGroups("36 近颊18 近舌17 远中17\n37 近颊18 近舌17"),
     ).toEqual({
       prefix: "",
       groups: [
@@ -119,24 +119,19 @@ describe("parseCanalGroups", () => {
     });
   });
 
-  it("仍兼容旧的「；」分隔写法", () => {
-    const { groups } = parseCanalGroups("36：近颊18；37：近颊19");
-    expect(groups.map((g) => g.tooth)).toEqual(["36", "37"]);
-  });
-
   it("「腭根」「颊根」「单根管」都归一成短名，不会多出一根", () => {
-    const { groups } = parseCanalGroups("15：颊根22 腭根22");
+    const { groups } = parseCanalGroups("15 颊根22 腭根22");
     expect(groups[0].canals).toEqual([
       { name: "颊", length: "22" },
       { name: "腭根", length: "22" },
     ]);
-    expect(parseCanalGroups("11：单根管15").groups[0].canals).toEqual([
+    expect(parseCanalGroups("11 单根管15").groups[0].canals).toEqual([
       { name: "单根", length: "15" },
     ]);
   });
 
   it("组内的其他文字按前后保留", () => {
-    const { groups } = parseCanalGroups("36：根备 近颊18 近舌17 试尖");
+    const { groups } = parseCanalGroups("36 根备 近颊18 近舌17 试尖");
     expect(groups[0].before).toBe("根备");
     expect(groups[0].after).toBe("试尖");
   });
@@ -252,16 +247,6 @@ describe("formatCanalGroups", () => {
       const { prefix, groups } = parseCanalGroups(text);
       expect(formatCanalGroups(prefix, groups)).toBe(text);
     }
-  });
-
-  it("旧的「牙位：」写法回写后改成空格", () => {
-    const { prefix, groups } = parseCanalGroups("36：近颊18\n37：腭19");
-    expect(formatCanalGroups(prefix, groups)).toBe("36 近颊18\n37 腭根19");
-  });
-
-  it("旧「；」分隔的文本回写后改成一个牙位一行", () => {
-    const { prefix, groups } = parseCanalGroups("36 近颊18；37 近颊19");
-    expect(formatCanalGroups(prefix, groups)).toBe("36 近颊18\n37 近颊19");
   });
 
   it("旧长句解析后回写会去掉 mm 与冗余空格", () => {

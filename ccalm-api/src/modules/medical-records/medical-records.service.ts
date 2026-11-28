@@ -15,6 +15,7 @@ import {
 import { SaveMedicalRecordDto } from "./dto/save-medical-record.dto";
 import {
   hasTreatment,
+  isTreatmentRequired,
   isOrthoRecordType,
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordType,
@@ -330,10 +331,7 @@ export class MedicalRecordsService {
 
   private toData(dto: SaveMedicalRecordDto) {
     const content = pickRecordContent(dto.type, dto);
-    if (
-      MEDICAL_RECORD_FIELDS[dto.type].includes("treatment") &&
-      !hasTreatment(content.treatment)
-    ) {
+    if (isTreatmentRequired(dto.type) && !hasTreatment(content.treatment)) {
       throw new BadRequestException("请填写处置");
     }
     const planItems: PlanItemInput[] = MEDICAL_RECORD_FIELDS[dto.type].includes(

@@ -297,7 +297,8 @@ export class PatientsService {
           toothNo: t.toothNo,
           implantBrand: t.implantBrand,
           implantModel: t.implantModel,
-          toothRemark: t.toothRemark,
+          abutment: t.abutment,
+          graft: t.graft,
         })),
       })),
       pendings: p.pendings.map((x) => ({

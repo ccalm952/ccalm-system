@@ -4,8 +4,8 @@ import { CLINIC_PRINT } from "@/lib/clinic-print";
 import { formatMoney } from "@/lib/charges/charge-calc";
 import {
   isEntryField,
-  MEDICAL_RECORD_FIELD_LABELS,
   MEDICAL_RECORD_FIELDS,
+  medicalRecordFieldLabel,
   type MedicalRecordField,
 } from "@/lib/medical-records/record-types";
 import type { MedicalRecord } from "./patient-detail-types";
@@ -175,7 +175,7 @@ export function MedicalRecordPrintView({
       <hr className="mr-print-rule" />
 
       {fields.map((field) => (
-        <PrintField key={field} label={MEDICAL_RECORD_FIELD_LABELS[field]}>
+        <PrintField key={field} label={medicalRecordFieldLabel(field)}>
           {fieldContent(field, record)}
         </PrintField>
       ))}

@@ -27,10 +27,11 @@ import {
   cleanPlanItems,
   cleanToothEntries,
   hasTreatment,
+  isTreatmentRequired,
   isEntryField,
-  MEDICAL_RECORD_FIELD_LABELS,
   MEDICAL_RECORD_FIELDS,
   MEDICAL_RECORD_TYPE_OPTIONS,
+  medicalRecordFieldLabel,
   type MedicalRecordEntryField,
   type MedicalRecordTextField,
   type MedicalRecordType,
@@ -251,10 +252,7 @@ export function MedicalRecordEditor({
       return;
     }
     const treatment = cleanToothEntries(form.treatment);
-    if (
-      MEDICAL_RECORD_FIELDS[form.type].includes("treatment") &&
-      !hasTreatment(treatment)
-    ) {
+    if (isTreatmentRequired(form.type) && !hasTreatment(treatment)) {
       toast.error("请填写处置");
       return;
     }
@@ -496,8 +494,8 @@ export function MedicalRecordEditor({
             {MEDICAL_RECORD_FIELDS[form.type].map((field) => (
               <Field key={field}>
                 <FieldLabel>
-                  {MEDICAL_RECORD_FIELD_LABELS[field]}
-                  {field === "treatment" ? (
+                  {medicalRecordFieldLabel(field)}
+                  {field === "treatment" && isTreatmentRequired(form.type) ? (
                     <span className="text-destructive">*</span>
                   ) : null}
                 </FieldLabel>

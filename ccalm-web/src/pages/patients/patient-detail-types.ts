@@ -22,7 +22,8 @@ export type PatientDetail = PatientFormValue & {
       toothNo: string | null;
       implantBrand: string | null;
       implantModel: string | null;
-      toothRemark: string | null;
+      abutment: string | null;
+      graft: string | null;
     }[];
   }[];
   pendings: {

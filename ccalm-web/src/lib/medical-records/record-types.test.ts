@@ -4,7 +4,9 @@ import {
   cleanPlanItems,
   cleanToothEntries,
   hasTreatment,
+  isTreatmentRequired,
   MEDICAL_RECORD_FIELDS,
+  medicalRecordFieldLabel,
   planCourseStatus,
   discountPercentFromAmount,
   planItemAmount,
@@ -48,9 +50,18 @@ describe("record-types", () => {
     expect(MEDICAL_RECORD_FIELDS.orthoFirst).toContain("chiefComplaint");
   });
 
-  it("初诊不写处置", () => {
+  it("字段标签取 MEDICAL_RECORD_FIELD_LABELS", () => {
+    expect(medicalRecordFieldLabel("presentIllness")).toBe("现病史");
+    expect(medicalRecordFieldLabel("oralExam")).toBe("口腔检查");
+  });
+
+  it("初诊可有处置字段但不强制", () => {
     expect(MEDICAL_RECORD_FIELDS.first).toContain("treatment");
     expect(MEDICAL_RECORD_FIELDS.first).toContain("treatmentPlan");
+    expect(isTreatmentRequired("first")).toBe(false);
+    expect(isTreatmentRequired("orthoFirst")).toBe(false);
+    expect(isTreatmentRequired("return")).toBe(true);
+    expect(isTreatmentRequired("orthoReturn")).toBe(true);
   });
 
   it("处置至少一条有内容", () => {

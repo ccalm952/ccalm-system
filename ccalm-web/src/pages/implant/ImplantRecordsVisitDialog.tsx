@@ -22,15 +22,32 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
+import {
+  abutmentOptionsForImplant,
+  GRAFT_OPTIONS,
+} from "@/lib/implant/abutment-options";
+import {
+  buildImplantAdvice,
+  buildImplantTreatmentEntries,
+  DEFAULT_IMPLANT_EMR_TEMPLATE,
+  formatImplantPhase2Remark,
+} from "@/lib/implant/emr-templates";
 import { parseTeethStrict } from "@/lib/tooth-fdi";
 import { StaffCombobox } from "@/pages/patients/staff-combobox";
 
 import {
   ToothBrandCombobox,
+  ToothAbutmentCombobox,
   ToothModelCombobox,
+  ToothGraftCombobox,
 } from "./implant-records-comboboxes";
 import type {
   ImplantRecordRow,
@@ -44,7 +61,10 @@ type ToothLine = {
   toothNo: string;
   implantBrand: string;
   implantModel: string;
-  toothRemark: string;
+  /** 螺丝/基台（覆盖螺丝 / 型号等）；有植体时可空 */
+  abutment: string;
+  /** 植骨 */
+  graft: string;
 };
 
 type EditToothLine = ToothLine & {
@@ -72,18 +92,33 @@ const emptyTooth = (): ToothLine => ({
   toothNo: "",
   implantBrand: "",
   implantModel: "",
-  toothRemark: "",
+  abutment: "",
+  graft: "",
 });
 
 function emptyEditTooth(visitId: number): EditToothLine {
   return { visitId, toothId: null, ...emptyTooth() };
 }
 
-/** 待种植牙位图 → 新增牙位行；非合法 FDI 则不带入 */
+function toothRowHasContent(tooth: ToothLine): boolean {
+  return Boolean(
+    tooth.toothNo.trim() ||
+    tooth.implantModel.trim() ||
+    tooth.implantBrand.trim() ||
+    tooth.graft.trim() ||
+    tooth.abutment.trim(),
+  );
+}
+
+/** 待种植牙位图 → 新增牙位行（无植体 → 分期植骨）；非合法 FDI 则不带入 */
 function splitPendingTeeth(raw: string): ToothLine[] | null {
   const parsed = parseTeethStrict(raw);
   if (!parsed?.length) return null;
-  return parsed.map((n) => ({ ...emptyTooth(), toothNo: String(n) }));
+  return parsed.map((n) => ({
+    ...emptyTooth(),
+    toothNo: String(n),
+    graft: "分期植骨",
+  }));
 }
 
 function inventoryBrands(rows: InventoryRow[]) {
@@ -172,7 +207,7 @@ function ToothRows<T extends ToothLine>({
         >
           <div className="flex min-w-0 items-end gap-4">
             <div className="min-w-0 flex-1">
-              <div className="grid grid-cols-[repeat(4,minmax(0,1fr))] gap-2 md:gap-4">
+              <div className="grid grid-cols-[repeat(5,minmax(0,1fr))] gap-2 md:gap-4">
                 <Field orientation="vertical">
                   <FieldContent>
                     <Input
@@ -197,7 +232,11 @@ function ToothRows<T extends ToothLine>({
                       brands={brands}
                       value={row.implantBrand}
                       onValueChange={(value) =>
-                        update(index, { implantBrand: value, implantModel: "" })
+                        update(index, {
+                          implantBrand: value,
+                          implantModel: "",
+                          abutment: "",
+                        })
                       }
                     />
                   </FieldContent>
@@ -209,20 +248,35 @@ function ToothRows<T extends ToothLine>({
                       brand={row.implantBrand}
                       value={row.implantModel}
                       onValueChange={(value) =>
-                        update(index, { implantModel: value })
+                        update(index, {
+                          implantModel: value,
+                          abutment: "",
+                        })
                       }
                     />
                   </FieldContent>
                 </Field>
                 <Field orientation="vertical">
                   <FieldContent>
-                    <Input
-                      placeholder="备注"
-                      aria-label={addAriaLabels ? "备注" : undefined}
-                      value={row.toothRemark}
-                      onChange={(event) =>
-                        update(index, { toothRemark: event.target.value })
+                    <ToothAbutmentCombobox
+                      options={abutmentOptionsForImplant(
+                        row.implantBrand,
+                        row.implantModel,
+                      )}
+                      implantModel={row.implantModel}
+                      value={row.abutment}
+                      onValueChange={(value) =>
+                        update(index, { abutment: value })
                       }
+                    />
+                  </FieldContent>
+                </Field>
+                <Field orientation="vertical">
+                  <FieldContent>
+                    <ToothGraftCombobox
+                      options={GRAFT_OPTIONS}
+                      value={row.graft}
+                      onValueChange={(value) => update(index, { graft: value })}
                     />
                   </FieldContent>
                 </Field>
@@ -254,7 +308,7 @@ function DialogActions({
   onSave: () => void;
 }) {
   return (
-    <div className="flex w-full gap-4">
+    <div className="flex w-full flex-wrap items-center gap-2 md:gap-4">
       <Button
         type="button"
         variant="outline"
@@ -355,6 +409,18 @@ export function ImplantRecordsVisitDialog({
     PendingToothDelete[]
   >([]);
   const [saving, setSaving] = React.useState(false);
+  const emrTemplate = DEFAULT_IMPLANT_EMR_TEMPLATE;
+
+  const previewTeeth = isEdit ? editTeeth : teeth;
+  const previewPhase2 = isEdit ? editForm.remark : remark;
+  const emrPreview = React.useMemo(() => {
+    const entries = buildImplantTreatmentEntries(previewTeeth, emrTemplate);
+    return {
+      treatment: entries[0]?.text ?? "",
+      advice: buildImplantAdvice(emrTemplate, previewPhase2),
+      remark: formatImplantPhase2Remark(previewPhase2),
+    };
+  }, [previewTeeth, emrTemplate, previewPhase2]);
 
   const resetForm = React.useCallback(() => {
     setVisitDate(dayjs().format("YYYY-MM-DD"));
@@ -422,7 +488,8 @@ export function ImplantRecordsVisitDialog({
         toothNo: item.toothNo ?? "",
         implantBrand: item.implantBrand ?? "",
         implantModel: item.implantModel ?? "",
-        toothRemark: item.toothRemark ?? "",
+        abutment: item.abutment?.trim() ?? "",
+        graft: item.graft?.trim() ?? "",
       })),
     );
   }, [state]);
@@ -451,22 +518,6 @@ export function ImplantRecordsVisitDialog({
       setSuggestDismissed(true);
     }, 0);
   }, []);
-
-  React.useEffect(() => {
-    if (!suggestOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target;
-      if (
-        !(target instanceof Node) ||
-        !suggestRootRef.current ||
-        suggestRootRef.current.contains(target)
-      )
-        return;
-      setSuggestDismissed(true);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [suggestOpen]);
 
   React.useEffect(() => {
     if (!suggestOpen) return;
@@ -583,15 +634,8 @@ export function ImplantRecordsVisitDialog({
   async function submitAdd() {
     const phase2 = remark.trim();
     if (phase2 && !/^\d+$/.test(phase2))
-      return toast.warning("二期只能填写数字（月数）");
-    const payloadTeeth = teeth.filter((tooth) =>
-      [
-        tooth.toothNo,
-        tooth.implantModel,
-        tooth.implantBrand,
-        tooth.toothRemark,
-      ].some((v) => v.trim()),
-    );
+      return toast.warning("二期只能填写数字");
+    const payloadTeeth = teeth.filter(toothRowHasContent);
     if (!payloadTeeth.length) return toast.warning("请至少填写一条牙位与植体");
     if (
       payloadTeeth.some(
@@ -621,11 +665,13 @@ export function ImplantRecordsVisitDialog({
         remark: phase2 || null,
         staff: staff.trim() || null,
         followUp: null,
+        emrTemplate,
         teeth: payloadTeeth.map((tooth) => ({
           toothNo: tooth.toothNo.trim() || undefined,
           implantBrand: tooth.implantBrand.trim() || undefined,
           implantModel: tooth.implantModel.trim() || undefined,
-          toothRemark: tooth.toothRemark.trim() || undefined,
+          abutment: tooth.abutment.trim() || undefined,
+          graft: tooth.graft.trim() || undefined,
         })),
       });
       toast.success("已保存");
@@ -644,15 +690,9 @@ export function ImplantRecordsVisitDialog({
     if (!baseRow) return;
     const phase2 = editForm.remark.trim();
     if (phase2 && !/^\d+$/.test(phase2))
-      return toast.warning("二期只能填写数字（月数）");
-    const payloadTeeth = editTeeth.filter((tooth) =>
-      [
-        tooth.toothNo,
-        tooth.implantModel,
-        tooth.implantBrand,
-        tooth.toothRemark,
-      ].some((v) => v.trim()),
-    );
+      return toast.warning("二期只能填写数字");
+    const preparedTeeth = editTeeth;
+    const payloadTeeth = preparedTeeth.filter(toothRowHasContent);
     if (!payloadTeeth.length) return toast.warning("请至少填写一条牙位与植体");
     if (
       payloadTeeth.some(
@@ -668,7 +708,7 @@ export function ImplantRecordsVisitDialog({
     setSaving(true);
     try {
       const visitIds = new Set([
-        ...editTeeth.map((tooth) => tooth.visitId),
+        ...preparedTeeth.map((tooth) => tooth.visitId),
         ...pendingDeletes.map((item) => item.visitId),
         baseRow.visitId,
       ]);
@@ -682,43 +722,30 @@ export function ImplantRecordsVisitDialog({
           doctor: editForm.doctor || null,
           remark: editForm.remark || null,
           staff: editForm.staff || null,
+          emrTemplate,
         });
-        for (const tooth of editTeeth) {
+        for (const tooth of preparedTeeth) {
           if (tooth.toothId != null || tooth.visitId !== visitId) continue;
-          if (
-            ![
-              tooth.toothNo,
-              tooth.implantModel,
-              tooth.implantBrand,
-              tooth.toothRemark,
-            ].some((v) => v.trim())
-          )
-            continue;
+          if (!toothRowHasContent(tooth)) continue;
           await api("POST", `/implant/visits/${visitId}/teeth`, {
             toothNo: tooth.toothNo.trim() || undefined,
             implantBrand: tooth.implantBrand.trim() || undefined,
             implantModel: tooth.implantModel.trim() || undefined,
-            toothRemark: tooth.toothRemark.trim() || undefined,
+            abutment: tooth.abutment.trim() || undefined,
+            graft: tooth.graft.trim() || undefined,
+            emrTemplate,
           });
         }
         for (const item of pendingDeletes) {
           if (item.visitId === visitId)
             await api(
               "DELETE",
-              `/implant/visits/${visitId}?toothId=${encodeURIComponent(String(item.toothId))}`,
+              `/implant/visits/${visitId}?toothId=${encodeURIComponent(String(item.toothId))}&emrTemplate=${encodeURIComponent(emrTemplate)}`,
             );
         }
-        for (const tooth of editTeeth) {
+        for (const tooth of preparedTeeth) {
           if (tooth.toothId == null || tooth.visitId !== visitId) continue;
-          if (
-            ![
-              tooth.toothNo,
-              tooth.implantModel,
-              tooth.implantBrand,
-              tooth.toothRemark,
-            ].some((v) => v.trim())
-          )
-            continue;
+          if (!toothRowHasContent(tooth)) continue;
           await api("PUT", `/implant/visits/${visitId}`, {
             toothId: tooth.toothId,
             patientId: baseRow.patientId,
@@ -731,7 +758,9 @@ export function ImplantRecordsVisitDialog({
             toothNo: tooth.toothNo.trim() || null,
             implantBrand: tooth.implantBrand.trim() || null,
             implantModel: tooth.implantModel.trim() || null,
-            toothRemark: tooth.toothRemark.trim() || null,
+            abutment: tooth.abutment.trim() || null,
+            graft: tooth.graft.trim() || null,
+            emrTemplate,
           });
         }
       }
@@ -748,9 +777,6 @@ export function ImplantRecordsVisitDialog({
   const editFields = [
     ["姓名", editForm.patientName, "patientName"],
     ["手机", editForm.phone, "phone"],
-    ["病历号", editForm.chartNo, "chartNo"],
-    ["年龄", editForm.age, "age"],
-    ["二期（月数）", editForm.remark, "remark"],
   ] as const;
 
   return (
@@ -865,80 +891,116 @@ export function ImplantRecordsVisitDialog({
                         />
                       </FieldContent>
                     </Field>
-                    {editFields.slice(4).map(([placeholder, value, key]) => (
-                      <Field orientation="vertical" key={key}>
-                        <FieldContent>
-                          <Input
-                            placeholder={placeholder}
-                            value={value}
-                            onChange={(event) =>
-                              setEditForm((form) => ({
-                                ...form,
-                                [key]: event.target.value,
-                              }))
-                            }
-                          />
-                        </FieldContent>
-                      </Field>
-                    ))}
+                    <Field orientation="vertical">
+                      <FieldContent>
+                        <Input
+                          placeholder="二期"
+                          value={editForm.remark}
+                          onChange={(event) =>
+                            setEditForm((form) => ({
+                              ...form,
+                              remark: event.target.value,
+                            }))
+                          }
+                        />
+                      </FieldContent>
+                    </Field>
                   </>
                 ) : (
                   <>
-                    <Field orientation="vertical">
+                    <Field orientation="vertical" className="self-start">
                       <FieldContent>
-                        <div ref={suggestRootRef} className="relative">
-                          <Command
-                            shouldFilter={false}
-                            label="搜索患者"
-                            className="w-full overflow-visible rounded-none bg-transparent p-0 text-foreground shadow-none [&_[data-slot=command-input-wrapper]]:p-0"
+                        <div ref={suggestRootRef} className="relative w-full">
+                          <Popover
+                            open={suggestOpen}
+                            onOpenChange={(next, details) => {
+                              if (!next) {
+                                if (details.reason === "outside-press") {
+                                  const target = details.event.target;
+                                  if (
+                                    target instanceof Node &&
+                                    suggestRootRef.current?.contains(target)
+                                  ) {
+                                    details.cancel();
+                                    return;
+                                  }
+                                }
+                                setSuggestDismissed(true);
+                                return;
+                              }
+                              setSuggestDismissed(false);
+                            }}
                           >
-                            <CommandInput
-                              ref={suggestInputRef}
-                              placeholder="姓名"
-                              aria-label="姓名"
-                              value={patientName}
-                              onValueChange={(value) => {
-                                if (pickingSuggestRef.current) return;
-                                setSuggestDismissed(false);
-                                setPatientName(value);
-                                setPatientId(null);
-                              }}
-                              onFocus={() => setSuggestDismissed(false)}
-                              onBlur={dismissSuggestIfNotTyping}
-                              autoComplete="off"
+                            <PopoverTrigger
+                              render={
+                                <span
+                                  aria-hidden
+                                  className="pointer-events-none absolute inset-0 -z-10"
+                                />
+                              }
                             />
-                            {suggestOpen ? (
-                              <CommandList
-                                className="absolute top-full right-0 left-0 z-50 mt-1 max-h-48 rounded-2xl border bg-popover text-popover-foreground shadow-md [--scroll-corner-inset:var(--radius-2xl)]"
-                                onMouseDown={(event) => event.preventDefault()}
+                            <Command
+                              shouldFilter={false}
+                              label="搜索患者"
+                              className="h-auto w-full overflow-visible rounded-none bg-transparent p-0 text-foreground shadow-none [&_[data-slot=command-input-wrapper]]:p-0"
+                            >
+                              <CommandInput
+                                ref={suggestInputRef}
+                                placeholder="姓名"
+                                aria-label="姓名"
+                                value={patientName}
+                                onValueChange={(value) => {
+                                  if (pickingSuggestRef.current) return;
+                                  setSuggestDismissed(false);
+                                  setPatientName(value);
+                                  setPatientId(null);
+                                }}
+                                onFocus={() => setSuggestDismissed(false)}
+                                onBlur={dismissSuggestIfNotTyping}
+                                autoComplete="off"
+                              />
+                              <PopoverContent
+                                anchor={suggestRootRef}
+                                align="start"
+                                side="bottom"
+                                sideOffset={4}
+                                initialFocus={suggestInputRef}
+                                className="w-(--anchor-width) gap-0 overflow-hidden rounded-2xl p-0 [--scroll-corner-inset:var(--radius-2xl)]"
                               >
-                                <CommandEmpty>未找到匹配患者</CommandEmpty>
-                                <CommandGroup>
-                                  {suggestions.map((suggestion) => (
-                                    <CommandItem
-                                      key={`${suggestion.origin ?? "patient"}-${suggestion.id}`}
-                                      value={`${suggestion.name} ${suggestion.phone} ${suggestion.source} ${suggestion.originLabel ?? ""}`}
-                                      onSelect={() =>
-                                        selectSuggestion(suggestion)
-                                      }
-                                    >
-                                      <span>{suggestion.name}</span>
-                                      <span className="text-muted-foreground">
-                                        {[
-                                          suggestion.originLabel ?? "患者库",
-                                          suggestion.phone,
-                                          suggestion.source,
-                                        ]
-                                          .map((s) => s?.trim())
-                                          .filter(Boolean)
-                                          .join(" ")}
-                                      </span>
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            ) : null}
-                          </Command>
+                                <CommandList
+                                  className="max-h-48"
+                                  onMouseDown={(event) =>
+                                    event.preventDefault()
+                                  }
+                                >
+                                  <CommandEmpty>未找到匹配患者</CommandEmpty>
+                                  <CommandGroup>
+                                    {suggestions.map((suggestion) => (
+                                      <CommandItem
+                                        key={`${suggestion.origin ?? "patient"}-${suggestion.id}`}
+                                        value={`${suggestion.name} ${suggestion.phone} ${suggestion.source} ${suggestion.originLabel ?? ""}`}
+                                        onSelect={() =>
+                                          selectSuggestion(suggestion)
+                                        }
+                                      >
+                                        <span>{suggestion.name}</span>
+                                        <span className="text-muted-foreground">
+                                          {[
+                                            suggestion.originLabel ?? "患者库",
+                                            suggestion.phone,
+                                            suggestion.source,
+                                          ]
+                                            .map((s) => s?.trim())
+                                            .filter(Boolean)
+                                            .join(" ")}
+                                        </span>
+                                      </CommandItem>
+                                    ))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </PopoverContent>
+                            </Command>
+                          </Popover>
                         </div>
                       </FieldContent>
                     </Field>
@@ -1009,8 +1071,8 @@ export function ImplantRecordsVisitDialog({
                     <Field orientation="vertical">
                       <FieldContent>
                         <Input
-                          placeholder="二期（月数）"
-                          aria-label="二期（月数）"
+                          placeholder="二期"
+                          aria-label="二期"
                           value={remark}
                           onChange={(event) => setRemark(event.target.value)}
                         />
@@ -1039,6 +1101,32 @@ export function ImplantRecordsVisitDialog({
                 addAriaLabels
               />
             )}
+            {emrPreview.treatment ? (
+              <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                <div>
+                  <span className="font-medium text-foreground">处置预览</span>
+                  <pre className="mt-1 font-sans whitespace-pre-wrap">
+                    {emrPreview.treatment}
+                  </pre>
+                </div>
+                {emrPreview.advice ? (
+                  <div className="mt-2">
+                    <span className="font-medium text-foreground">
+                      医嘱预览
+                    </span>
+                    <p className="mt-1">{emrPreview.advice}</p>
+                  </div>
+                ) : null}
+                {emrPreview.remark ? (
+                  <div className="mt-2">
+                    <span className="font-medium text-foreground">
+                      备注预览
+                    </span>
+                    <p className="mt-1">{emrPreview.remark}</p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <DialogActions
               saving={saving}
               onAdd={() =>

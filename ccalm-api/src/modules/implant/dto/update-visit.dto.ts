@@ -1,5 +1,7 @@
 import { Type } from "class-transformer";
-import { IsInt, IsOptional, IsString, Matches } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Matches } from "class-validator";
+
+import { IMPLANT_EMR_TEMPLATES } from "../implant-emr";
 
 export class UpdateImplantVisitDto {
   @IsOptional()
@@ -54,5 +56,14 @@ export class UpdateImplantVisitDto {
 
   @IsOptional()
   @IsString()
-  toothRemark?: string | null;
+  abutment?: string | null;
+
+  @IsOptional()
+  @IsString()
+  graft?: string | null;
+
+  /** 自动病历文案模板；未传默认种植一期 */
+  @IsOptional()
+  @IsIn(IMPLANT_EMR_TEMPLATES)
+  emrTemplate?: (typeof IMPLANT_EMR_TEMPLATES)[number];
 }

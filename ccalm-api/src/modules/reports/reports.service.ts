@@ -74,7 +74,7 @@ export class ReportsService {
       throw new BadRequestException("查询区间过长，请缩小到 3 年以内");
     }
 
-    const [orders, payments, feeItems, feeCategories] = await Promise.all([
+    const [orders, payments, feeItems] = await Promise.all([
       this.prisma.chargeOrder.findMany({
         where: {
           status: { not: "void" },
@@ -117,33 +117,23 @@ export class ReportsService {
           category: { select: { name: true } },
         },
       }),
-      this.prisma.feeCategory.findMany({ select: { name: true } }),
     ]);
 
     const feeById = new Map<number, FeeMeta>();
-    const feeByName = new Map<string, FeeMeta>();
     for (const item of feeItems) {
-      const meta: FeeMeta = { category: item.category.name, item: item.name };
-      feeById.set(item.id, meta);
-      feeByName.set(item.name, meta);
+      feeById.set(item.id, {
+        category: item.category.name,
+        item: item.name,
+      });
     }
-    const categoryNames = new Set(feeCategories.map((c) => c.name));
 
-    /**
-     * 历史收费项目可能没有关联收费目录（feeItemId 为空），
-     * 依次按「大类同名」→「小类同名」兜底归类。
-     */
+    /** 只认 feeItemId；未关联目录的进「其他」（靠迁移回填，不按同名猜） */
     const resolveFee = (name: string, feeItemId: number | null): FeeMeta => {
       if (feeItemId != null) {
         const hit = feeById.get(feeItemId);
         if (hit) return hit;
       }
       const trimmed = name.trim();
-      if (categoryNames.has(trimmed)) {
-        return { category: trimmed, item: trimmed };
-      }
-      const byName = feeByName.get(trimmed);
-      if (byName) return byName;
       return { category: "其他", item: trimmed || "未分类" };
     };
 

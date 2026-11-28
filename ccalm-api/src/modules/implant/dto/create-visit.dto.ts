@@ -1,6 +1,7 @@
 import { Transform, Type } from "class-transformer";
 import {
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -8,6 +9,8 @@ import {
   MinLength,
   ValidateNested,
 } from "class-validator";
+
+import { IMPLANT_EMR_TEMPLATES } from "../implant-emr";
 
 const FDI_TOOTH = /^(?:[1-4][1-8]|[5-8][1-5])$/;
 
@@ -27,7 +30,11 @@ export class ImplantToothInputDto {
 
   @IsOptional()
   @IsString()
-  toothRemark?: string;
+  abutment?: string;
+
+  @IsOptional()
+  @IsString()
+  graft?: string;
 }
 
 export class CreateImplantVisitDto {
@@ -78,8 +85,20 @@ export class CreateImplantVisitDto {
   @IsString()
   followUp?: string | null;
 
+  /** 自动病历文案模板；未传默认种植一期 */
+  @IsOptional()
+  @IsIn(IMPLANT_EMR_TEMPLATES)
+  emrTemplate?: (typeof IMPLANT_EMR_TEMPLATES)[number];
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ImplantToothInputDto)
   teeth!: ImplantToothInputDto[];
+}
+
+/** 追加牙位时可顺带指定病历模板 */
+export class AppendImplantToothDto extends ImplantToothInputDto {
+  @IsOptional()
+  @IsIn(IMPLANT_EMR_TEMPLATES)
+  emrTemplate?: (typeof IMPLANT_EMR_TEMPLATES)[number];
 }
