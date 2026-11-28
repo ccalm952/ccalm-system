@@ -76,9 +76,7 @@ export function createImplantRecordsColumns(
         <Button
           variant="link"
           nativeButton={false}
-          render={
-            <Link to={ROUTES.patients.detail(row.original.patientId)} />
-          }
+          render={<Link to={ROUTES.patients.detail(row.original.patientId)} />}
           onClick={(event) => event.stopPropagation()}
         >
           {row.original.patientName}

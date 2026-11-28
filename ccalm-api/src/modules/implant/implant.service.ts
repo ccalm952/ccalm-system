@@ -687,8 +687,9 @@ export class ImplantService {
     const treatment = buildImplantTreatmentEntries(implantTeeth, emrTemplate);
     if (!treatment.length) return;
     const phase2Months =
-      implantRows.map((r) => r.remark?.trim() ?? "").find((r) => /^\d+$/.test(r)) ??
-      "";
+      implantRows
+        .map((r) => r.remark?.trim() ?? "")
+        .find((r) => /^\d+$/.test(r)) ?? "";
     const advice = buildImplantAdvice(emrTemplate, phase2Months);
     const emrBody = {
       chiefComplaint: "",

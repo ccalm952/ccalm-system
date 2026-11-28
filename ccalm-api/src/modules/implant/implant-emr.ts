@@ -235,12 +235,9 @@ export function buildImplantTreatmentEntries(
 const DEFAULT_PHASE2_MONTHS = 5;
 
 function stage1Advice(phase2Months?: string | number | null): string {
-  const raw =
-    phase2Months == null ? "" : String(phase2Months).trim();
-  const n =
-    raw && /^\d+$/.test(raw) ? Number(raw) : DEFAULT_PHASE2_MONTHS;
-  const months =
-    Number.isFinite(n) && n >= 0 ? n : DEFAULT_PHASE2_MONTHS;
+  const raw = phase2Months == null ? "" : String(phase2Months).trim();
+  const n = raw && /^\d+$/.test(raw) ? Number(raw) : DEFAULT_PHASE2_MONTHS;
+  const months = Number.isFinite(n) && n >= 0 ? n : DEFAULT_PHASE2_MONTHS;
   return `咬紧纱布 30 分钟后吐出，24 小时内不漱口刷牙，术后 24 小时内冷敷，48 小时后改热敷，遵医嘱口服抗生素及止痛药，7 天后拆线，术区避免受力，勿佩戴原活动义齿压迫术区，术后 ${months} 个月复查，如出现剧烈疼痛，明显肿胀，出血不止或发热及时就诊。`;
 }
 

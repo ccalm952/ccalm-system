@@ -119,10 +119,7 @@ export const MEDICAL_RECORD_FIELDS: Record<
   orthoReturn: RETURN_FIELDS,
 };
 
-export function medicalRecordFieldLabel(
-  field: MedicalRecordField,
-  _type?: MedicalRecordType,
-): string {
+export function medicalRecordFieldLabel(field: MedicalRecordField): string {
   return MEDICAL_RECORD_FIELD_LABELS[field];
 }
 

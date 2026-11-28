@@ -494,7 +494,7 @@ export function MedicalRecordEditor({
             {MEDICAL_RECORD_FIELDS[form.type].map((field) => (
               <Field key={field}>
                 <FieldLabel>
-                  {medicalRecordFieldLabel(field, form.type)}
+                  {medicalRecordFieldLabel(field)}
                   {field === "treatment" && isTreatmentRequired(form.type) ? (
                     <span className="text-destructive">*</span>
                   ) : null}

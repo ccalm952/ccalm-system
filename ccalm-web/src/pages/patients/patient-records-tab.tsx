@@ -396,7 +396,7 @@ function RecordBody({
     if (content) {
       rows.push({
         key: field,
-        label: medicalRecordFieldLabel(field, record.type),
+        label: medicalRecordFieldLabel(field),
         content,
       });
     }

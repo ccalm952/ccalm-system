@@ -103,10 +103,10 @@ function emptyEditTooth(visitId: number): EditToothLine {
 function toothRowHasContent(tooth: ToothLine): boolean {
   return Boolean(
     tooth.toothNo.trim() ||
-      tooth.implantModel.trim() ||
-      tooth.implantBrand.trim() ||
-      tooth.graft.trim() ||
-      tooth.abutment.trim(),
+    tooth.implantModel.trim() ||
+    tooth.implantBrand.trim() ||
+    tooth.graft.trim() ||
+    tooth.abutment.trim(),
   );
 }
 
@@ -244,9 +244,7 @@ function ToothRows<T extends ToothLine>({
                 <Field orientation="vertical">
                   <FieldContent>
                     <ToothModelCombobox
-                      models={
-                        modelsByBrand.get(row.implantBrand.trim()) ?? []
-                      }
+                      models={modelsByBrand.get(row.implantBrand.trim()) ?? []}
                       brand={row.implantBrand}
                       value={row.implantModel}
                       onValueChange={(value) =>
@@ -278,9 +276,7 @@ function ToothRows<T extends ToothLine>({
                     <ToothGraftCombobox
                       options={GRAFT_OPTIONS}
                       value={row.graft}
-                      onValueChange={(value) =>
-                        update(index, { graft: value })
-                      }
+                      onValueChange={(value) => update(index, { graft: value })}
                     />
                   </FieldContent>
                 </Field>
@@ -1109,19 +1105,23 @@ export function ImplantRecordsVisitDialog({
               <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
                 <div>
                   <span className="font-medium text-foreground">处置预览</span>
-                  <pre className="mt-1 whitespace-pre-wrap font-sans">
+                  <pre className="mt-1 font-sans whitespace-pre-wrap">
                     {emrPreview.treatment}
                   </pre>
                 </div>
                 {emrPreview.advice ? (
                   <div className="mt-2">
-                    <span className="font-medium text-foreground">医嘱预览</span>
+                    <span className="font-medium text-foreground">
+                      医嘱预览
+                    </span>
                     <p className="mt-1">{emrPreview.advice}</p>
                   </div>
                 ) : null}
                 {emrPreview.remark ? (
                   <div className="mt-2">
-                    <span className="font-medium text-foreground">备注预览</span>
+                    <span className="font-medium text-foreground">
+                      备注预览
+                    </span>
                     <p className="mt-1">{emrPreview.remark}</p>
                   </div>
                 ) : null}

@@ -48,9 +48,7 @@ function fieldEmrText(value?: string | null): string {
   return a ? fullWidthComma(a) : "";
 }
 
-function formatImplantTreatmentLine(
-  tooth: ImplantToothFields,
-): string | null {
+function formatImplantTreatmentLine(tooth: ImplantToothFields): string | null {
   const parts = [
     tooth.toothNo,
     tooth.implantBrand,

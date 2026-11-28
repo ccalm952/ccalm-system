@@ -51,8 +51,8 @@ describe("record-types", () => {
   });
 
   it("字段标签取 MEDICAL_RECORD_FIELD_LABELS", () => {
-    expect(medicalRecordFieldLabel("presentIllness", "return")).toBe("现病史");
-    expect(medicalRecordFieldLabel("oralExam", "first")).toBe("口腔检查");
+    expect(medicalRecordFieldLabel("presentIllness")).toBe("现病史");
+    expect(medicalRecordFieldLabel("oralExam")).toBe("口腔检查");
   });
 
   it("初诊可有处置字段但不强制", () => {

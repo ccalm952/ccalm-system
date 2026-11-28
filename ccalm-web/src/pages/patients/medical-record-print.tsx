@@ -175,10 +175,7 @@ export function MedicalRecordPrintView({
       <hr className="mr-print-rule" />
 
       {fields.map((field) => (
-        <PrintField
-          key={field}
-          label={medicalRecordFieldLabel(field, record.type)}
-        >
+        <PrintField key={field} label={medicalRecordFieldLabel(field)}>
           {fieldContent(field, record)}
         </PrintField>
       ))}

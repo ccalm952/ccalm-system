@@ -129,9 +129,7 @@ export class WorkbenchService {
         (a, b) => (b.daysSinceLastVisit ?? 0) - (a.daysSinceLastVisit ?? 0),
       );
 
-    const coursePatientIds = [
-      ...new Set(openCourses.map((r) => r.patientId)),
-    ];
+    const coursePatientIds = [...new Set(openCourses.map((r) => r.patientId))];
     const latestVisitRows =
       coursePatientIds.length === 0
         ? []
