@@ -8,7 +8,6 @@ import {
   discountPercentFromAmount,
   type PlanItem,
   type PlanLine,
-  planItemAmount,
   planLineAmount,
   planLineEffectiveUnitPrice,
   planLineHasDiscount,
@@ -135,8 +134,7 @@ export function PlanLineQuoteInputs({
 }
 
 export function PlanQuoteView({ item }: { item: PlanItem }) {
-  const amount = planItemAmount(item);
-  if (amount == null && !item.lines.length) return null;
+  if (!item.lines.length) return null;
   return (
     <div className="flex flex-col gap-1 text-muted-foreground">
       {item.lines.map((line, i) => {
@@ -180,9 +178,6 @@ export function PlanQuoteView({ item }: { item: PlanItem }) {
           </span>
         );
       })}
-      {amount != null && item.lines.length > 1 ? (
-        <span className="tabular-nums">合计 {formatMoney(amount)}</span>
-      ) : null}
     </div>
   );
 }
