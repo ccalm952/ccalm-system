@@ -112,7 +112,7 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
               <TableHead>计划日期</TableHead>
               <TableHead>类型</TableHead>
               <TableHead>内容</TableHead>
-              <TableHead>医生 / 经办</TableHead>
+              <TableHead>随访人员</TableHead>
               <TableHead>状态</TableHead>
               <TableHead>随访结果</TableHead>
               <TableHead className="text-right">操作</TableHead>

@@ -8,6 +8,8 @@ import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
+import { isLabCaseKind, type LabCaseKind } from "../lab-cases/lab-case-options";
+import { LabCasesService } from "../lab-cases/lab-cases.service";
 import {
   OPEN_VISIT_STATUSES,
   visitKindForRecordType,
@@ -110,7 +112,10 @@ function mapRecord(r: RecordWithPlan) {
 
 @Injectable()
 export class MedicalRecordsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly labCases: LabCasesService,
+  ) {}
 
   async list(patientId: number) {
     const rows = await this.prisma.medicalRecord.findMany({
@@ -339,6 +344,9 @@ export class MedicalRecordsService {
     )
       ? normalizePlanItems(dto.treatmentPlan)
       : [];
+    if (planItems.length > 1) {
+      throw new BadRequestException("治疗计划只允许一个牙位组");
+    }
     return {
       data: {
         type: dto.type,
@@ -421,6 +429,46 @@ export class MedicalRecordsService {
     }
   }
 
+  private resolveLabImpressKind(raw: string | undefined): LabCaseKind {
+    const kind = raw?.trim() || "fixed";
+    if (!isLabCaseKind(kind)) {
+      throw new BadRequestException("加工件类型无效");
+    }
+    return kind;
+  }
+
+  private async applyLabCaseHooks(
+    tx: Prisma.TransactionClient,
+    dto: SaveMedicalRecordDto,
+    record: {
+      id: number;
+      visitId: number | null;
+      visitDate: string;
+      doctor: string;
+    },
+  ) {
+    for (const item of dto.labImpressions ?? []) {
+      await this.labCases.createFromImpress({
+        patientId: dto.patientId,
+        impressRecordId: record.id,
+        impressVisitId: record.visitId,
+        teeth: item.teeth.trim(),
+        kind: this.resolveLabImpressKind(item.kind),
+        impressedAt: record.visitDate,
+        doctor: record.doctor,
+        tx,
+      });
+    }
+    for (const item of dto.labSeatings ?? []) {
+      await this.labCases.seatFromRecord({
+        patientId: dto.patientId,
+        teeth: item.teeth?.trim() || undefined,
+        seatedAt: record.visitDate,
+        tx,
+      });
+    }
+  }
+
   async create(dto: SaveMedicalRecordDto) {
     const patient = await this.prisma.patient.findUnique({
       where: { id: dto.patientId },
@@ -441,10 +489,12 @@ export class MedicalRecordsService {
           ? links
           : await this.resolveIndexPlanLinks(tx, created.id, dto);
       await this.writePlanLinks(tx, created.id, planLinkRows);
-      return tx.medicalRecord.findUniqueOrThrow({
+      const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id: created.id },
         include: RECORD_INCLUDE,
       });
+      await this.applyLabCaseHooks(tx, dto, saved);
+      return saved;
     });
     return mapRecord(record);
   }
@@ -473,10 +523,12 @@ export class MedicalRecordsService {
           ? links
           : await this.resolveIndexPlanLinks(tx, id, dto);
       await this.writePlanLinks(tx, id, planLinkRows);
-      return tx.medicalRecord.findUniqueOrThrow({
+      const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id },
         include: RECORD_INCLUDE,
       });
+      await this.applyLabCaseHooks(tx, dto, saved);
+      return saved;
     });
     return mapRecord(record);
   }

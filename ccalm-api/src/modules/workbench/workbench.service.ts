@@ -3,6 +3,8 @@ import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { FollowUpsService } from "../follow-ups/follow-ups.service";
+import { LAB_CASE_OPEN_STATUSES } from "../lab-cases/lab-case-options";
+import { LabCasesService } from "../lab-cases/lab-cases.service";
 import {
   planCourseStatus,
   planGroupLabel,
@@ -23,6 +25,7 @@ export class WorkbenchService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly followUps: FollowUpsService,
+    private readonly labCases: LabCasesService,
   ) {}
 
   async overview() {
@@ -34,6 +37,7 @@ export class WorkbenchService {
       orthodonticsOpen,
       openCourses,
       followUpTasks,
+      openLabCases,
     ] = await Promise.all([
       this.prisma.appointment.findMany({
         where: { visitDate: today, isPending: false },
@@ -90,6 +94,7 @@ export class WorkbenchService {
         },
       }),
       this.followUps.list({ due: true }),
+      this.labCases.list({ openOnly: true }),
     ]);
 
     // 工作台只看就诊数据：种植行也来自就诊（牙位快照存在预约的 implantTeeth 上）
@@ -184,6 +189,20 @@ export class WorkbenchService {
         (a, b) => (b.daysSinceLastVisit ?? 0) - (a.daysSinceLastVisit ?? 0),
       );
 
+    const labCaseCounts = {
+      pendingSend: openLabCases.filter((c) => c.status === "pending_send")
+        .length,
+      inLab: openLabCases.filter((c) => c.status === "in_lab").length,
+      pendingTryAbutment: openLabCases.filter(
+        (c) => c.status === "pending_try_abutment",
+      ).length,
+      pendingTryCoping: openLabCases.filter(
+        (c) => c.status === "pending_try_coping",
+      ).length,
+      pendingSeat: openLabCases.filter((c) => c.status === "pending_seat")
+        .length,
+    };
+
     return {
       date: today,
       todayVisits,
@@ -191,6 +210,9 @@ export class WorkbenchService {
       followUps,
       pendingCourses,
       followUpTasks,
+      labCases: openLabCases,
+      labCaseCounts,
+      labCaseOpenStatuses: LAB_CASE_OPEN_STATUSES,
     };
   }
 }

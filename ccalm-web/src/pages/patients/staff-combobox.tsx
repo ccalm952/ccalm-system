@@ -16,15 +16,30 @@ import {
 import { api } from "@/lib/api";
 import { joinStaffNames, splitStaffNames } from "@/lib/staff-names";
 
-/** doctors=可预约；assistants=可配台 */
-export type StaffPool = "doctors" | "assistants";
+/** doctors=可预约；assistants=可配台；clinicians=医生+护士 */
+export type StaffPool = "doctors" | "assistants" | "clinicians";
 
 const poolCache: Record<StaffPool, Promise<string[]> | null> = {
   doctors: null,
   assistants: null,
+  clinicians: null,
 };
 
 function loadPool(pool: StaffPool): Promise<string[]> {
+  if (pool === "clinicians") {
+    poolCache.clinicians ??= Promise.all([
+      loadPool("doctors"),
+      loadPool("assistants"),
+    ])
+      .then(([doctors, assistants]) => [
+        ...new Set([...doctors, ...assistants]),
+      ])
+      .catch(() => {
+        poolCache.clinicians = null;
+        return [];
+      });
+    return poolCache.clinicians;
+  }
   const path = pool === "doctors" ? "/patients/doctors" : "/patients/staff";
   poolCache[pool] ??= api<string[]>("GET", path).catch(() => {
     poolCache[pool] = null;

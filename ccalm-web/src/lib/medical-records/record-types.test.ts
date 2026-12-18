@@ -78,7 +78,7 @@ describe("record-types", () => {
     ).toEqual([{ teeth: "36", text: "充填" }]);
   });
 
-  it("清理计划组时保留 id 与明细", () => {
+  it("清理计划组时保留 id 与明细，且最多一组", () => {
     expect(
       cleanPlanItems([
         {
@@ -112,21 +112,6 @@ describe("record-types", () => {
             id: 9,
             feeItemId: 1,
             name: "拔除",
-            teeth: "",
-            unitPrice: null,
-            quantity: null,
-            discountPercent: null,
-          },
-        ],
-      },
-      {
-        id: undefined,
-        teeth: "",
-        lines: [
-          {
-            id: undefined,
-            feeItemId: 2,
-            name: "取模",
             teeth: "",
             unitPrice: null,
             quantity: null,

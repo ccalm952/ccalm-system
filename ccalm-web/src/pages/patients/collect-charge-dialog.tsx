@@ -24,6 +24,7 @@ import { api } from "@/lib/api";
 import { PAY_METHODS } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import { visitKindLabel } from "@/lib/visits/visit-options";
+import { StaffCombobox } from "./staff-combobox";
 import type { PatientVisit } from "./patient-detail-types";
 
 export function CollectChargeDialog({
@@ -43,7 +44,6 @@ export function CollectChargeDialog({
   const [amount, setAmount] = React.useState("");
   const [method, setMethod] = React.useState(PAY_METHODS[0]);
   const [doctor, setDoctor] = React.useState("");
-  const [doctors, setDoctors] = React.useState<string[]>([]);
   const [paidAt, setPaidAt] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
@@ -53,9 +53,6 @@ export function CollectChargeDialog({
       v.appointmentId != null ? " · 已接诊" : ""
     }`,
   }));
-  const doctorItems = [
-    ...new Set([...doctors, ...visits.map((v) => v.doctor).filter(Boolean)]),
-  ].map((name) => ({ value: name, label: name }));
 
   React.useEffect(() => {
     if (!open) return;
@@ -65,13 +62,6 @@ export function CollectChargeDialog({
     setPaidAt(visits[0]?.visitDate ?? dayjs().format("YYYY-MM-DD"));
     setDoctor(visits[0]?.doctor ?? "");
   }, [open, visits]);
-
-  React.useEffect(() => {
-    if (!open) return;
-    void api<string[]>("GET", "/patients/doctors")
-      .then(setDoctors)
-      .catch(() => setDoctors([]));
-  }, [open]);
 
   async function save() {
     if (!visitId) {
@@ -112,24 +102,12 @@ export function CollectChargeDialog({
         <div className="grid gap-4">
           <label className="grid gap-1.5">
             <span className="text-sm text-muted-foreground">收款医生</span>
-            <Select
-              items={doctorItems}
+            <StaffCombobox
+              pool="doctors"
+              placeholder="选择医生"
               value={doctor}
-              onValueChange={(v: string | null) => setDoctor(v ?? "")}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="选择医生" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {doctorItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              onValueChange={setDoctor}
+            />
           </label>
           <label className="grid gap-1.5">
             <span className="text-sm text-muted-foreground">就诊</span>
