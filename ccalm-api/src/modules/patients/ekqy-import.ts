@@ -88,6 +88,57 @@ export function teeth(value: unknown): string {
     .join(",");
 }
 
+/** 初诊治疗计划：合并为一组牙位，每条 e看牙计划作为明细行 */
+export function initialPlanCreate(
+  list: EkqyToothEntry[] | undefined,
+):
+  | {
+      create: {
+        sort: number;
+        teeth: string;
+        lines: {
+          create: {
+            sort: number;
+            feeItemId: null;
+            name: string;
+            teeth: string;
+          }[];
+        };
+      }[];
+    }
+  | undefined {
+  const items = list ?? [];
+  if (!items.length) return undefined;
+  const allTeeth = [
+    ...new Set(
+      items.flatMap((item) =>
+        teeth(item.fdiToothCodes)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    ),
+  ]
+    .sort((a, b) => Number(a) - Number(b))
+    .join(",");
+  return {
+    create: [
+      {
+        sort: 0,
+        teeth: allTeeth,
+        lines: {
+          create: items.map((item, index) => ({
+            sort: index,
+            feeItemId: null,
+            name: clean(item.planContent),
+            teeth: teeth(item.fdiToothCodes),
+          })),
+        },
+      },
+    ],
+  };
+}
+
 export function toothSet(value: unknown): Set<number> {
   return new Set(teeth(value).split(",").filter(Boolean).map(Number));
 }

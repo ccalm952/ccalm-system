@@ -16,11 +16,11 @@ import {
   type EkqyOrder,
   type EkqyPatientInfo,
   type EkqySummary,
+  initialPlanCreate,
   isInitialRecordType,
   pickInitialFull,
   pickReusableVisit,
   recordType,
-  teeth,
   visitInfo,
 } from "./ekqy-import";
 
@@ -326,22 +326,7 @@ export class EkqyImportService {
             advice: clean(full.advice),
             remark: clean(full.comment),
             planItems: isFirst
-              ? {
-                  create: (full.treatmentPlanList ?? []).map((item, index) => ({
-                    sort: index,
-                    teeth: teeth(item.fdiToothCodes),
-                    lines: {
-                      create: [
-                        {
-                          sort: 0,
-                          feeItemId: null,
-                          name: clean(item.planContent),
-                          teeth: "",
-                        },
-                      ],
-                    },
-                  })),
-                }
+              ? initialPlanCreate(full.treatmentPlanList)
               : undefined,
           },
           include: { planItems: { include: { lines: true } } },

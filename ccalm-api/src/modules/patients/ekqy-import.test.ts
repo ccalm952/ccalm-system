@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlanFollowUps,
   clean,
+  initialPlanCreate,
   matchPlanItemsForReturn,
   pickCourseInitial,
   pickInitialFull,
@@ -21,6 +22,28 @@ describe("ekqy-import helpers", () => {
   it("teeth normalizes fdi list", () => {
     expect(teeth(" 11, 21 ,")).toBe("11,21");
     expect([...toothSet("11,21")]).toEqual([11, 21]);
+  });
+
+  it("initialPlanCreate merges into one group with line teeth", () => {
+    expect(
+      initialPlanCreate([
+        { fdiToothCodes: "11,21", planContent: "修复" },
+        { fdiToothCodes: "36", planContent: "拔除" },
+      ]),
+    ).toEqual({
+      create: [
+        {
+          sort: 0,
+          teeth: "11,21,36",
+          lines: {
+            create: [
+              { sort: 0, feeItemId: null, name: "修复", teeth: "11,21" },
+              { sort: 1, feeItemId: null, name: "拔除", teeth: "36" },
+            ],
+          },
+        },
+      ],
+    });
   });
 
   it("visitInfo drops midnight time", () => {
