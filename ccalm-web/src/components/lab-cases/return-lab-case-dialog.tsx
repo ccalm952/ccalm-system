@@ -36,8 +36,7 @@ export function ReturnLabCaseDialog({
   labCase: LabCase | null;
   onDone: () => void | Promise<void>;
 }) {
-  const [purpose, setPurpose] =
-    React.useState<LabCaseReturnPurpose>("seat");
+  const [purpose, setPurpose] = React.useState<LabCaseReturnPurpose>("seat");
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {

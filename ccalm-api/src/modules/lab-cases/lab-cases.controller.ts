@@ -58,10 +58,7 @@ export class LabCasesController {
   }
 
   @Post(":id/rework")
-  rework(
-    @Param("id", ParseIntPipe) id: number,
-    @Body() dto: ReworkLabCaseDto,
-  ) {
+  rework(@Param("id", ParseIntPipe) id: number, @Body() dto: ReworkLabCaseDto) {
     return this.labCases.rework(id, dto);
   }
 

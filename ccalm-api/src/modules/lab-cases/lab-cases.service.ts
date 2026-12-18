@@ -256,10 +256,7 @@ export class LabCasesService {
   async cancel(id: number) {
     const existing = await this.prisma.labCase.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("加工件不存在");
-    if (
-      existing.status === "seated" ||
-      existing.status === "cancelled"
-    ) {
+    if (existing.status === "seated" || existing.status === "cancelled") {
       throw new BadRequestException("该加工件已结束，不能取消");
     }
     const row = await this.prisma.labCase.update({

@@ -121,7 +121,7 @@ export function HeaderPatientSearch() {
       <ComboboxContent
         anchor={anchorRef}
         align="start"
-        className="w-(--anchor-width) min-w-(--anchor-width) max-w-(--anchor-width)"
+        className="w-(--anchor-width) max-w-(--anchor-width) min-w-(--anchor-width)"
         style={{
           width: "var(--anchor-width)",
           minWidth: "var(--anchor-width)",

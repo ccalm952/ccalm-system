@@ -1,8 +1,4 @@
-export const LAB_CASE_KINDS = [
-  "fixed",
-  "removable",
-  "implant_crown",
-] as const;
+export const LAB_CASE_KINDS = ["fixed", "removable", "implant_crown"] as const;
 
 export type LabCaseKind = (typeof LAB_CASE_KINDS)[number];
 

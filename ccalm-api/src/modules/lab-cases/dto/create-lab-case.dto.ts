@@ -1,11 +1,5 @@
 import { Type } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-} from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, Matches } from "class-validator";
 
 import { LAB_CASE_KINDS } from "../lab-case-options";
 
