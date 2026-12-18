@@ -134,8 +134,8 @@ export function FollowUpDialog({
             }
           />
           <StaffCombobox
-            pool="doctors"
-            placeholder="随访医生 / 执行人"
+            pool="clinicians"
+            placeholder="随访人员"
             value={form.doctor}
             onValueChange={(v) => setForm((f) => ({ ...f, doctor: v }))}
           />

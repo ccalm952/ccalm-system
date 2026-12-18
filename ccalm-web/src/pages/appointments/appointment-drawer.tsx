@@ -40,6 +40,7 @@ import type {
   AppointmentMeta,
 } from "@/lib/appointments/types";
 import { errorMessage } from "@/lib/errorMessage";
+import { StaffCombobox } from "@/pages/patients/staff-combobox";
 
 type Props = {
   open: boolean;
@@ -409,7 +410,7 @@ export function AppointmentDrawer({
                       if (v === "first" || v === "return") setKind(v);
                     }}
                   >
-                    <SelectTrigger className="h-8 w-full">
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -464,7 +465,7 @@ export function AppointmentDrawer({
                       });
                     }}
                   >
-                    <SelectTrigger className="h-8 w-full">
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -477,23 +478,12 @@ export function AppointmentDrawer({
                   </Select>
                 </Row>
                 <Row label="医生" required>
-                  <Select
-                    value={doctor || null}
-                    onValueChange={(v) => {
-                      if (v) setDoctor(v);
-                    }}
-                  >
-                    <SelectTrigger className="h-8 w-full">
-                      <SelectValue placeholder="选择医生" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(meta?.doctors ?? []).map((name) => (
-                        <SelectItem key={name} value={name}>
-                          {name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <StaffCombobox
+                    pool="doctors"
+                    placeholder="选择医生"
+                    value={doctor}
+                    onValueChange={setDoctor}
+                  />
                 </Row>
                 <Row label="预约项目">
                   <Popover open={itemsOpen} onOpenChange={setItemsOpen}>

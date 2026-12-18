@@ -101,6 +101,28 @@ export class PlanLinkDto {
   completes!: boolean;
 }
 
+export class LabImpressionDto {
+  @IsString()
+  @Matches(FDI_TOOTH_LIST, {
+    message: "牙位只能填 FDI 编号，如 11,12,36",
+  })
+  teeth!: string;
+
+  /** fixed | removable | implant_crown */
+  @IsOptional()
+  @IsString()
+  kind?: string;
+}
+
+export class LabSeatingDto {
+  @IsOptional()
+  @IsString()
+  @Matches(FDI_TOOTH_LIST, {
+    message: "牙位只能填 FDI 编号，如 11,12,36",
+  })
+  teeth?: string;
+}
+
 export class SaveMedicalRecordDto {
   @Type(() => Number)
   @IsInt()
@@ -187,4 +209,18 @@ export class SaveMedicalRecordDto {
   @IsOptional()
   @IsString()
   remark?: string;
+
+  /** 处置行勾选「本次取模」：每条建一个待送工加工件 */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LabImpressionDto)
+  labImpressions?: LabImpressionDto[];
+
+  /** 处置行勾选「已戴入」：按牙位闭环待戴入件 */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => LabSeatingDto)
+  labSeatings?: LabSeatingDto[];
 }

@@ -226,6 +226,7 @@ model Patient {
   chargeOrders   ChargeOrder[]
   appointments   Appointment[]
   followUps      FollowUp[]
+  labCases       LabCase[]
 
   @@index([name])
   @@index([phone])
@@ -393,7 +394,8 @@ model MedicalRecord {
   planItems      TreatmentPlanItem[] @relation("PlanItems")
   /// 复诊病历本次处理的治疗计划行
   planLinks      PlanItemFollowUp[]
-  /// 以该初诊病历为疗程的收费单
+  /// 以该病历为取模来源的加工件
+  labCases       LabCase[]           @relation("LabCaseImpressRecord")
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
@@ -709,7 +711,7 @@ model FollowUp {
   /// 计划随访日期 YYYY-MM-DD
   planDate     String
   content      String    @default("")
-  /// 随访医生 / 执行人
+  /// 随访人员（医生 / 护士）
   doctor       String    @default("")
   /// pending 待随访 | done 已随访 | cancelled 已取消
   status       String    @default("pending")
@@ -722,4 +724,39 @@ model FollowUp {
 
   @@index([patientId, planDate])
   @@index([status, planDate])
+}
+
+/// 加工件：取模后送工 / 回件 / 戴入进度
+model LabCase {
+  id                 Int            @id @default(autoincrement())
+  patientId          Int
+  patient            Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  impressRecordId    Int?
+  impressRecord      MedicalRecord? @relation("LabCaseImpressRecord", fields: [impressRecordId], references: [id], onDelete: SetNull)
+  impressVisitId     Int?
+  /// FDI 牙位串；活动义齿可空
+  teeth              String         @default("")
+  /// fixed 固定修复 | removable 活动义齿 | implant_crown 种植冠
+  kind               String         @default("fixed")
+  /// pending_send 待送工 | in_lab 制作中 | pending_try_abutment 待试基台 | pending_try_coping 待试内冠 | pending_seat 待戴入 | seated 已戴入 | cancelled 已取消
+  status             String         @default("pending_send")
+  /// 取模日期 YYYY-MM-DD
+  impressedAt        String
+  /// 送工日期
+  sentAt             String?
+  /// 回件日期
+  returnedAt         String?
+  /// 戴入日期
+  seatedAt           String?
+  labName            String         @default("")
+  labOrderNo         String         @default("")
+  expectedReturnDate String?
+  doctor             String         @default("")
+  note               String         @default("")
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([patientId, status])
+  @@index([status, impressedAt])
+  @@index([impressRecordId])
 }

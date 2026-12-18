@@ -236,7 +236,7 @@ export function planGroupLabel(lines: { name: string }[]): string {
     .join("，");
 }
 
-/** 清洗计划组与明细；有单价时补齐数量；丢掉空组 */
+/** 清洗计划组与明细；有单价时补齐数量；丢掉空组；最多保留一组 */
 export function cleanPlanItems(items: PlanItem[]): {
   id?: number;
   teeth: string;
@@ -287,5 +287,6 @@ export function cleanPlanItems(items: PlanItem[]): {
         .filter((l): l is NonNullable<typeof l> => l != null);
       return { id: g.id, teeth, lines };
     })
-    .filter((g) => g.teeth || g.lines.length);
+    .filter((g) => g.teeth || g.lines.length)
+    .slice(0, 1);
 }

@@ -1,9 +1,12 @@
-import { Suspense } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Suspense, useState } from "react";
+import { Plus } from "lucide-react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { HeaderPatientSearch } from "@/components/header-patient-search";
 import { MakeupTodoButton } from "@/components/makeup-todo-button";
 import { PageErrorBoundary } from "@/components/page-error-boundary";
+import { Button } from "@/components/ui/button";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -31,18 +34,21 @@ import { workbenchNavItem } from "@/config/workbench-nav";
 import { ROUTES } from "@/config/routes";
 import { can } from "@/lib/permissions";
 import { useAuth } from "@/lib/use-auth";
+import { PatientFormDialog } from "@/pages/patients/patient-form-dialog";
 
 export function MainLayout() {
   const { me } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const attendanceItems = attendanceNavItemsFor(me);
+  const [createOpen, setCreateOpen] = useState(false);
 
   return (
     <SidebarProvider defaultOpen={false}>
       <AppSidebar collapsible="offcanvas" />
       <SidebarInset>
-        <header className="sticky top-0 z-40 flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b bg-background px-4 py-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <header className="sticky top-0 z-40 grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-background px-4 py-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <SidebarTrigger className="size-9" />
             <NavigationMenu className="hidden md:block">
               <NavigationMenuList>
@@ -160,7 +166,20 @@ export function MainLayout() {
               </NavigationMenuList>
             </NavigationMenu>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="justify-self-center">
+            {can(me, "patient.view") ? <HeaderPatientSearch /> : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 justify-self-end">
+            {can(me, "patient.edit") ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateOpen(true)}
+              >
+                <Plus className="size-3.5" />
+                新增患者
+              </Button>
+            ) : null}
             <MakeupTodoButton />
           </div>
         </header>
@@ -178,6 +197,16 @@ export function MainLayout() {
           </Suspense>
         </div>
       </SidebarInset>
+      {can(me, "patient.edit") ? (
+        <PatientFormDialog
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          patientId={null}
+          onSaved={() => {
+            void navigate(ROUTES.patients.root);
+          }}
+        />
+      ) : null}
     </SidebarProvider>
   );
 }

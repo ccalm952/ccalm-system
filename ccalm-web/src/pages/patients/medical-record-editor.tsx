@@ -54,8 +54,18 @@ import { RootCanalField } from "./root-canal-field";
 import { StaffCombobox } from "./staff-combobox";
 import { ToothEntriesField, ToothEntriesView } from "./tooth-entries-field";
 
+/** 处置行可附带加工件勾选（不写入病历 JSON） */
+type TreatmentLabEntry = ToothEntry & {
+  labImpress?: boolean;
+  labSeated?: boolean;
+};
+
 type FormState = Record<MedicalRecordTextField, string> &
-  Record<Exclude<MedicalRecordEntryField, "treatmentPlan">, ToothEntry[]> & {
+  Record<
+    Exclude<MedicalRecordEntryField, "treatmentPlan" | "treatment">,
+    ToothEntry[]
+  > & {
+    treatment: TreatmentLabEntry[];
     treatmentPlan: PlanItem[];
     type: MedicalRecordType;
     visitLink: string;
@@ -116,12 +126,12 @@ function toForm(
     oralExam: record?.oralExam ?? [],
     auxiliaryExam: record?.auxiliaryExam ?? "",
     diagnosis: record?.diagnosis ?? [],
-    treatmentPlan: (record?.treatmentPlan ?? []).map((g) => ({
+    treatmentPlan: (record?.treatmentPlan ?? []).slice(0, 1).map((g) => ({
       ...g,
       lines: g.lines ?? [],
       text: g.text ?? "",
     })),
-    treatment: record?.treatment ?? [],
+    treatment: (record?.treatment ?? []).map((e) => ({ ...e })),
     advice: record?.advice ?? "",
     remark: record?.remark ?? "",
     planLinks: record
@@ -260,6 +270,16 @@ export function MedicalRecordEditor({
       toast.error("请至少勾选一行治疗计划");
       return;
     }
+    const labImpressions = form.treatment
+      .filter((e) => e.labImpress)
+      .map((e) => ({
+        teeth: e.teeth.trim(),
+      }));
+    const labSeatings = form.treatment
+      .filter((e) => e.labSeated)
+      .map((e) => ({
+        teeth: e.teeth.trim() || undefined,
+      }));
     setSaving(true);
     try {
       const cleanPlan = cleanPlanItems(form.treatmentPlan);
@@ -288,6 +308,8 @@ export function MedicalRecordEditor({
         advice: form.advice.trim(),
         remark: form.remark.trim(),
         planLinks: planLinks.length ? planLinks : undefined,
+        labImpressions: labImpressions.length ? labImpressions : undefined,
+        labSeatings: labSeatings.length ? labSeatings : undefined,
       };
       if (record) {
         await api("PUT", `/medical-records/${record.id}`, body);
@@ -544,22 +566,48 @@ export function MedicalRecordEditor({
                     }
                   />
                 ) : isEntryField(field) ? (
-                  <ToothEntriesField
-                    value={form[field]}
-                    onValueChange={(v) => set(field, v)}
-                    phraseField={field}
-                    renderDetail={
-                      field === "treatment"
-                        ? (entry, update) => (
-                            <RootCanalField
-                              teeth={entry.teeth}
-                              text={entry.text}
-                              onChange={(next) => update({ text: next })}
-                            />
-                          )
-                        : undefined
-                    }
-                  />
+                  field === "treatment" ? (
+                    <ToothEntriesField<TreatmentLabEntry>
+                      value={form.treatment}
+                      onValueChange={(v) => set("treatment", v)}
+                      phraseField={field}
+                      renderDetail={(entry, update) => (
+                        <>
+                          <RootCanalField
+                            teeth={entry.teeth}
+                            text={entry.text}
+                            onChange={(next) => update({ text: next })}
+                          />
+                          <div className="flex flex-wrap items-center gap-4 text-sm">
+                            <label className="flex items-center gap-2">
+                              <Checkbox
+                                checked={entry.labImpress ?? false}
+                                onCheckedChange={(checked) =>
+                                  update({ labImpress: checked === true })
+                                }
+                              />
+                              本次取模
+                            </label>
+                            <label className="flex items-center gap-2">
+                              <Checkbox
+                                checked={entry.labSeated ?? false}
+                                onCheckedChange={(checked) =>
+                                  update({ labSeated: checked === true })
+                                }
+                              />
+                              已戴入
+                            </label>
+                          </div>
+                        </>
+                      )}
+                    />
+                  ) : (
+                    <ToothEntriesField
+                      value={form[field]}
+                      onValueChange={(v) => set(field, v)}
+                      phraseField={field}
+                    />
+                  )
                 ) : (
                   <PhraseTextarea
                     field={field}
