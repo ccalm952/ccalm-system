@@ -89,9 +89,7 @@ export function teeth(value: unknown): string {
 }
 
 /** 初诊治疗计划：合并为一组牙位，每条 e看牙计划作为明细行 */
-export function initialPlanCreate(
-  list: EkqyToothEntry[] | undefined,
-):
+export function initialPlanCreate(list: EkqyToothEntry[] | undefined):
   | {
       create: {
         sort: number;
