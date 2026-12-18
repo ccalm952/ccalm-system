@@ -8,10 +8,7 @@ import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
-import {
-  isLabCaseKind,
-  type LabCaseKind,
-} from "../lab-cases/lab-case-options";
+import { isLabCaseKind, type LabCaseKind } from "../lab-cases/lab-case-options";
 import { LabCasesService } from "../lab-cases/lab-cases.service";
 import {
   OPEN_VISIT_STATUSES,
@@ -443,7 +440,12 @@ export class MedicalRecordsService {
   private async applyLabCaseHooks(
     tx: Prisma.TransactionClient,
     dto: SaveMedicalRecordDto,
-    record: { id: number; visitId: number | null; visitDate: string; doctor: string },
+    record: {
+      id: number;
+      visitId: number | null;
+      visitDate: string;
+      doctor: string;
+    },
   ) {
     for (const item of dto.labImpressions ?? []) {
       await this.labCases.createFromImpress({
