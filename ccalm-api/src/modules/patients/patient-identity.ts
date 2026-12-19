@@ -1,5 +1,8 @@
 import { NotFoundException } from "@nestjs/common";
 import type { Patient, Prisma } from "@prisma/client";
+import dayjs from "dayjs";
+
+import { chartNoPrefix, nextChartNo } from "./chart-no";
 
 export type PatientIdentity = {
   name: string;
@@ -58,11 +61,30 @@ export async function findOrCreatePatient(
   }
 
   if (!existing) {
+    const birthday = extra.birthday || null;
+    const chartNo =
+      identity.chartNo ||
+      nextChartNo(
+        (
+          await client.patient.findMany({
+            where: { chartNo: { startsWith: chartNoPrefix() } },
+            select: { chartNo: true },
+          })
+        ).map((p) => p.chartNo),
+      );
+    const age =
+      birthday != null
+        ? (() => {
+            const years = dayjs().diff(dayjs(birthday), "year");
+            return Number.isFinite(years) && years >= 0 ? years : null;
+          })()
+        : (extra.age ?? null);
     return client.patient.create({
       data: {
         ...identity,
-        birthday: extra.birthday || null,
-        age: extra.age ?? null,
+        chartNo,
+        birthday,
+        age,
       },
     });
   }

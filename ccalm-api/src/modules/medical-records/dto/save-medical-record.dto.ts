@@ -65,6 +65,10 @@ export class PlanLineDto {
   @Min(0)
   @Max(100)
   discountPercent?: number | null;
+
+  @IsOptional()
+  @IsString()
+  remark?: string;
 }
 
 /** 治疗计划组：牙位 + 收费明细行 */

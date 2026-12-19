@@ -432,6 +432,7 @@ model TreatmentPlanLine {
   quantity        Int?
   /// 折扣率（%），空表示 100；金额 = 单价 × 数量 × 折扣率 / 100
   discountPercent Float?
+  remark          String            @default("")
 
   @@index([planItemId])
   @@index([feeItemId])

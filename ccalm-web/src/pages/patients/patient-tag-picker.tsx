@@ -94,7 +94,7 @@ export function PatientTagPicker({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-9 w-full justify-between gap-2 px-2.5 py-1.5 font-normal"
+            className="h-auto min-h-8 w-full justify-between gap-2 px-2.5 py-1 font-normal"
           />
         }
       >

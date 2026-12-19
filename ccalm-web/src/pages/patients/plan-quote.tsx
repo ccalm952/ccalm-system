@@ -54,7 +54,7 @@ export function PlanLineQuoteInputs({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
+    <div className="flex shrink-0 flex-nowrap items-center gap-2">
       <Input
         type="number"
         min={0}
@@ -175,6 +175,9 @@ export function PlanQuoteView({ item }: { item: PlanItem }) {
                 ) : null}
               </>
             )}
+            {line.remark?.trim() ? (
+              <span className="text-foreground">{line.remark.trim()}</span>
+            ) : null}
           </span>
         );
       })}

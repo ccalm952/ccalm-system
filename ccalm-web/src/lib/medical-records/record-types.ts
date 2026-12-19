@@ -17,6 +17,7 @@ export type PlanLine = {
   quantity?: number | null;
   /** 折扣率（%），空表示 100 */
   discountPercent?: number | null;
+  remark?: string;
 };
 
 /** 治疗计划组（完成/复诊单元）；text 为明细名拼接，便于只读展示 */
@@ -248,6 +249,7 @@ export function cleanPlanItems(items: PlanItem[]): {
     unitPrice: number | null;
     quantity: number | null;
     discountPercent: number | null;
+    remark: string;
   }[];
 }[] {
   return items
@@ -282,6 +284,7 @@ export function cleanPlanItems(items: PlanItem[]): {
                 ? null
                 : (line.quantity ?? defaultPlanQuantity(qtyTeeth)),
             discountPercent,
+            remark: (line.remark ?? "").trim(),
           };
         })
         .filter((l): l is NonNullable<typeof l> => l != null);
