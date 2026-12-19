@@ -24,6 +24,7 @@ import {
 import { api } from "@/lib/api";
 import { ROUTES } from "@/config/routes";
 import { errorMessage } from "@/lib/errorMessage";
+import { ageFromBirthday, birthdayFromAge } from "@/lib/patients/age";
 import { refreshPatientTags } from "@/lib/patients/tags";
 import { PatientTagPicker } from "./patient-tag-picker";
 
@@ -33,6 +34,7 @@ export type PatientFormValue = {
   chartNo: string;
   gender: string;
   birthday: string | null;
+  age?: number | null;
   tags: string[];
   remark: string;
 };
@@ -43,6 +45,7 @@ type FormState = {
   chartNo: string;
   gender: string;
   birthday: string;
+  age: string;
   tags: string[];
   remark: string;
 };
@@ -56,6 +59,13 @@ function toForm(value?: PatientFormValue | null): FormState {
     chartNo: value?.chartNo ?? "",
     gender: value?.gender ?? "",
     birthday: value?.birthday ?? "",
+    age: (() => {
+      if (value?.birthday) {
+        const computed = ageFromBirthday(value.birthday);
+        if (computed != null) return String(computed);
+      }
+      return value?.age != null ? String(value.age) : "";
+    })(),
     tags: value?.tags ?? [],
     remark: value?.remark ?? "",
   };
@@ -72,7 +82,7 @@ export function PatientFormDialog({
   onOpenChange: (open: boolean) => void;
   patientId: number | null;
   initial?: PatientFormValue | null;
-  onSaved: () => void | Promise<void>;
+  onSaved?: () => void | Promise<void>;
 }) {
   const [form, setForm] = React.useState<FormState>(() => toForm(initial));
   const [saving, setSaving] = React.useState(false);
@@ -96,11 +106,14 @@ export function PatientFormDialog({
         chartNo: form.chartNo.trim(),
         gender: form.gender,
         birthday: form.birthday.trim() || null,
+        age: form.age.trim() ? Number(form.age) : null,
         tags: form.tags,
         remark: form.remark.trim(),
       };
+      let createdId: number | null = null;
       if (patientId == null) {
-        await api("POST", "/patients", body);
+        const created = await api<{ id: number }>("POST", "/patients", body);
+        createdId = created.id;
         toast.success("已添加");
       } else {
         await api("PUT", `/patients/${patientId}`, body);
@@ -108,7 +121,10 @@ export function PatientFormDialog({
       }
       onOpenChange(false);
       refreshPatientTags();
-      await onSaved();
+      await onSaved?.();
+      if (createdId != null) {
+        void navigate(ROUTES.patients.detail(createdId));
+      }
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -172,8 +188,36 @@ export function PatientFormDialog({
           </Select>
           <DatePickerField
             value={form.birthday}
-            onValueChange={(v) => setForm((f) => ({ ...f, birthday: v }))}
+            onValueChange={(v) =>
+              setForm((f) => {
+                if (!v) return { ...f, birthday: "", age: "" };
+                const nextAge = ageFromBirthday(v);
+                return {
+                  ...f,
+                  birthday: v,
+                  age: nextAge != null ? String(nextAge) : f.age,
+                };
+              })
+            }
             placeholder="生日"
+          />
+          <Input
+            placeholder="年龄"
+            value={form.age}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setForm((f) => {
+                if (!raw.trim()) return { ...f, age: "", birthday: "" };
+                const n = Number(raw);
+                if (!Number.isFinite(n)) return { ...f, age: raw };
+                const nextAge = Math.min(150, Math.max(0, Math.floor(n)));
+                return {
+                  ...f,
+                  age: String(nextAge),
+                  birthday: birthdayFromAge(nextAge),
+                };
+              });
+            }}
           />
           <PatientTagPicker
             value={form.tags}

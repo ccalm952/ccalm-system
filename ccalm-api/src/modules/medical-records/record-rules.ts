@@ -134,6 +134,7 @@ export type PlanLineInput = {
   quantity: number | null;
   /** 折扣率（%），null 表示 100 */
   discountPercent: number | null;
+  remark: string;
 };
 
 export type PlanItemInput = {
@@ -157,6 +158,7 @@ function normalizePlanLine(
     unitPrice?: unknown;
     quantity?: unknown;
     discountPercent?: unknown;
+    remark?: unknown;
   },
   groupTeeth: string,
 ): PlanLineInput | null {
@@ -186,6 +188,8 @@ function normalizePlanLine(
       unitPrice == null ? null : (quantity ?? defaultPlanQuantity(qtyTeeth)),
     discountPercent:
       unitPrice == null ? null : normalizeDiscountPercent(e?.discountPercent),
+    remark:
+      typeof e?.remark === "string" ? toFullWidthComma(e.remark.trim()) : "",
   };
 }
 

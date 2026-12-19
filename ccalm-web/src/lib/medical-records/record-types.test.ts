@@ -116,6 +116,7 @@ describe("record-types", () => {
             unitPrice: null,
             quantity: null,
             discountPercent: null,
+            remark: "",
           },
         ],
       },

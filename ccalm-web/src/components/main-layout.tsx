@@ -1,6 +1,6 @@
 import { Suspense, useState } from "react";
 import { Plus } from "lucide-react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { HeaderPatientSearch } from "@/components/header-patient-search";
@@ -39,7 +39,6 @@ import { PatientFormDialog } from "@/pages/patients/patient-form-dialog";
 export function MainLayout() {
   const { me } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const attendanceItems = attendanceNavItemsFor(me);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -166,10 +165,8 @@ export function MainLayout() {
               </NavigationMenuList>
             </NavigationMenu>
           </div>
-          <div className="justify-self-center">
+          <div className="flex items-center justify-center gap-2 justify-self-center">
             {can(me, "patient.view") ? <HeaderPatientSearch /> : null}
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 justify-self-end">
             {can(me, "patient.edit") ? (
               <Button
                 type="button"
@@ -180,6 +177,8 @@ export function MainLayout() {
                 新增患者
               </Button>
             ) : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 justify-self-end">
             <MakeupTodoButton />
           </div>
         </header>
@@ -202,9 +201,6 @@ export function MainLayout() {
           open={createOpen}
           onOpenChange={setCreateOpen}
           patientId={null}
-          onSaved={() => {
-            void navigate(ROUTES.patients.root);
-          }}
         />
       ) : null}
     </SidebarProvider>

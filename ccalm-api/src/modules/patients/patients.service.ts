@@ -19,6 +19,7 @@ import {
   parsePatientGroup,
   patientGroupWhere,
 } from "./patient-groups";
+import { chartNoPrefix, nextChartNo } from "./chart-no";
 import {
   normalizePatientIdentity,
   patientMatchWhere,
@@ -39,13 +40,36 @@ export class PatientsService {
   private toData(dto: SavePatientDto) {
     const identity = normalizePatientIdentity(dto);
     if (!identity.name) throw new BadRequestException("请填写姓名");
+    const birthday = this.normalizeBirthday(dto.birthday);
     return {
       ...identity,
       gender: dto.gender?.trim() ?? "",
-      birthday: this.normalizeBirthday(dto.birthday),
+      birthday,
+      age: this.resolveAge(birthday, dto.age),
       tags: normalizeTags(dto.tags),
       remark: dto.remark?.trim() ?? "",
     };
+  }
+
+  private resolveAge(
+    birthday: string | null,
+    age?: number | null,
+  ): number | null {
+    if (birthday) {
+      const years = dayjs().diff(dayjs(birthday), "year");
+      return Number.isFinite(years) && years >= 0 ? years : null;
+    }
+    if (age == null || !Number.isInteger(age) || age < 0) return null;
+    return age;
+  }
+
+  private async allocateChartNo() {
+    const prefix = chartNoPrefix();
+    const rows = await this.prisma.patient.findMany({
+      where: { chartNo: { startsWith: prefix } },
+      select: { chartNo: true },
+    });
+    return nextChartNo(rows.map((r) => r.chartNo));
   }
 
   async list(filters: {
@@ -321,6 +345,7 @@ export class PatientsService {
 
   async create(dto: SavePatientDto) {
     const data = this.toData(dto);
+    if (!data.chartNo) data.chartNo = await this.allocateChartNo();
     const match = patientMatchWhere(data);
     if (match && (await this.prisma.patient.findFirst({ where: match }))) {
       throw new BadRequestException("已有同名且病历号或手机号相同的患者");
@@ -334,6 +359,7 @@ export class PatientsService {
     const existing = await this.prisma.patient.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("患者不存在");
     const data = this.toData(dto);
+    if (!data.chartNo) data.chartNo = await this.allocateChartNo();
     await this.ensureTags(data.tags);
     await this.prisma.patient.update({ where: { id }, data });
     return { ok: true };
@@ -391,11 +417,14 @@ export class PatientsService {
       throw new NotFoundException("患者不存在");
     }
     const data = this.toData(dto);
+    if (!data.chartNo) data.chartNo = await this.allocateChartNo();
     await this.ensureTags(data.tags);
     const age =
+      data.age ??
       [dto.targetId, ...sourceIds]
         .map((id) => patients.find((p) => p.id === id)?.age)
-        .find((a) => a != null) ?? null;
+        .find((a) => a != null) ??
+      null;
     const move = {
       where: { patientId: { in: sourceIds } },
       data: { patientId: dto.targetId },

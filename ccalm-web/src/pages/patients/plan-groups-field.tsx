@@ -105,6 +105,7 @@ export const PlanGroupsField = React.forwardRef<
                 name: fee.name,
                 unitPrice: fee.price,
                 discountPercent: null,
+                remark: line.remark ?? "",
               },
         ),
       });
@@ -122,6 +123,7 @@ export const PlanGroupsField = React.forwardRef<
           unitPrice: fee.price,
           quantity: null,
           discountPercent: null,
+          remark: "",
         },
       ],
     });
@@ -170,7 +172,7 @@ export const PlanGroupsField = React.forwardRef<
           scrollbars="horizontal"
           className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-primary ring-1 ring-primary/30 [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible"
         >
-          <Table className="min-w-[40rem]">
+          <Table className="min-w-[56rem]">
             <TableBody>
               {group.lines.length ? (
                 group.lines.map((line, lineIndex) => {
@@ -206,25 +208,34 @@ export const PlanGroupsField = React.forwardRef<
                           className="h-8 border-0 bg-transparent px-0 shadow-none"
                         />
                       </TableCell>
-                      <TableCell className="h-10 max-h-10 overflow-hidden py-0 align-middle">
-                        <PlanLineQuoteInputs
-                          line={line}
-                          groupTeeth={group.teeth}
-                          onChange={(patch) => updateLine(lineIndex, patch)}
-                        />
-                      </TableCell>
-                      <TableCell className="h-10 max-h-10 overflow-hidden py-0 align-middle">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeLine(lineIndex);
-                          }}
-                        >
-                          <X className="size-4" />
-                        </Button>
+                      <TableCell className="h-10 max-h-10 py-0 align-middle">
+                        <div className="flex items-center gap-2">
+                          <PlanLineQuoteInputs
+                            line={line}
+                            groupTeeth={group.teeth}
+                            onChange={(patch) => updateLine(lineIndex, patch)}
+                          />
+                          <Input
+                            placeholder="备注"
+                            value={line.remark ?? ""}
+                            className="h-8 w-56"
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              updateLine(lineIndex, { remark: e.target.value })
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeLine(lineIndex);
+                            }}
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -232,7 +243,7 @@ export const PlanGroupsField = React.forwardRef<
               ) : (
                 <TableRow className="h-10 border-b-0">
                   <TableCell
-                    colSpan={4}
+                    colSpan={3}
                     className="h-10 py-0 text-muted-foreground"
                   >
                     从左侧选择收费项目；单价可先不填

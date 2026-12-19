@@ -1,4 +1,13 @@
-import { IsArray, IsOptional, IsString, MinLength } from "class-validator";
+import { Type } from "class-transformer";
+import {
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from "class-validator";
 
 export class SavePatientDto {
   @IsString()
@@ -20,6 +29,13 @@ export class SavePatientDto {
   @IsOptional()
   @IsString()
   birthday?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(150)
+  age?: number | null;
 
   @IsOptional()
   @IsArray()

@@ -85,6 +85,7 @@ function mapRecord(r: RecordWithPlan) {
         unitPrice: line.unitPrice,
         quantity: line.quantity,
         discountPercent: line.discountPercent,
+        remark: line.remark,
       })),
       // 初诊自己的处置关联不算复诊次数
       followUpCount: i.followUps.filter((f) => f.recordId !== i.recordId)
@@ -385,6 +386,7 @@ export class MedicalRecordsService {
         unitPrice: line.unitPrice,
         quantity: line.quantity,
         discountPercent: line.discountPercent,
+        remark: line.remark,
       };
       if (line.id != null && existingIds.has(line.id)) {
         await tx.treatmentPlanLine.update({ where: { id: line.id }, data });
