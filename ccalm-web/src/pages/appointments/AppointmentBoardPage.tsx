@@ -48,6 +48,7 @@ import type {
 import { errorMessage } from "@/lib/errorMessage";
 import { can } from "@/lib/permissions";
 import { useAuth } from "@/lib/use-auth";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 import { AppointmentDrawer } from "./appointment-drawer";
 
@@ -136,6 +137,9 @@ type DragState = {
 export function AppointmentBoardPage() {
   const { me } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
+  const phoneBoard = () =>
+    isMobile || window.matchMedia("(max-width: 767px)").matches;
   const [anchor, setAnchor] = React.useState(dayjs().format("YYYY-MM-DD"));
   const [view, setView] = React.useState<"week" | "day">(() =>
     window.innerWidth < 768 ? "day" : "week",
@@ -173,6 +177,7 @@ export function AppointmentBoardPage() {
     dayjs().format("YYYY-MM-DD"),
   );
   const [draftStart, setDraftStart] = React.useState("08:30");
+  const [draftDoctor, setDraftDoctor] = React.useState("");
   const [now, setNow] = React.useState(() => dayjs());
   const [editing, setEditing] = React.useState<AppointmentCard | null>(null);
   const [selected, setSelected] = React.useState<AppointmentCard | null>(null);
@@ -217,6 +222,7 @@ export function AppointmentBoardPage() {
     visitDate: string;
     startTime: string;
     endTime: string;
+    doctor?: string;
     nonce: number;
   } | null>(null);
   const dragRef = React.useRef<DragState | null>(null);
@@ -562,7 +568,7 @@ export function AppointmentBoardPage() {
       const col = el?.closest<HTMLElement>("[data-col-date]");
       if (!col) return null;
       const rect = col.getBoundingClientRect();
-      const raw = DAY_START + (y - rect.top) / PX_PER_MIN;
+      const raw = DAY_START + (y - d.offsetY - rect.top) / PX_PER_MIN;
       const snapped = Math.min(
         DAY_END - 15,
         Math.max(DAY_START, Math.round(raw / 15) * 15),
@@ -577,7 +583,29 @@ export function AppointmentBoardPage() {
     [DAY_START, DAY_END],
   );
 
+  function openCreateAt(
+    col: { date: string; doctor: string },
+    clientY: number,
+    column: HTMLElement,
+  ) {
+    if (!can(me, "appointment.create")) return;
+    if (drawerOpen) return;
+    const rect = column.getBoundingClientRect();
+    const raw = DAY_START + (clientY - rect.top) / PX_PER_MIN;
+    const snapped = Math.min(
+      DAY_END - 15,
+      Math.max(DAY_START, Math.round(raw / 15) * 15),
+    );
+    setDraftDate(col.date);
+    setDraftStart(timeAt(snapped));
+    setDraftDuration(15);
+    setDraftDoctor(col.doctor);
+    setEditing(null);
+    setDrawerOpen(true);
+  }
+
   function beginCardDrag(e: React.PointerEvent, card: AppointmentCard) {
+    if (phoneBoard()) return;
     if (e.button !== 0) return;
     if (!canOperate(card.id)) return;
     if (card.status !== "booked") {
@@ -615,6 +643,7 @@ export function AppointmentBoardPage() {
   }
 
   function beginPendingDrag(e: React.PointerEvent, p: PendingRow) {
+    if (phoneBoard()) return;
     if (e.button !== 0) return;
     if (drawerOpen) return;
     e.stopPropagation();
@@ -643,6 +672,7 @@ export function AppointmentBoardPage() {
     e: React.PointerEvent,
     col: { date: string; doctor: string },
   ) {
+    if (phoneBoard()) return;
     if (e.button !== 0) return;
     if (drawerOpen) return;
     if (e.target !== e.currentTarget) return;
@@ -666,6 +696,7 @@ export function AppointmentBoardPage() {
   }
 
   function beginFloatDrag(e: React.PointerEvent) {
+    if (phoneBoard()) return;
     if (e.button !== 0) return;
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
@@ -774,26 +805,32 @@ export function AppointmentBoardPage() {
       } else if (drawerOpenRef.current && !editingRef.current) {
         setDraftDate(d.date);
         setDraftStart(d.start);
+        setDraftDoctor(d.doctor);
         setTimeSync({
           visitDate: d.date,
           startTime: d.start,
           endTime: d.end,
+          doctor: d.doctor,
           nonce: Date.now(),
         });
       } else {
         setDraftDate(d.date);
         setDraftStart(d.start);
         setDraftDuration(15);
+        setDraftDoctor(d.doctor);
         setEditing(null);
         setDrawerOpen(true);
       }
     };
+    const onCancel = () => setDrag(null);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
     };
   }, [dragActive, targetAt]);
   const unscheduled = React.useMemo(
@@ -807,9 +844,10 @@ export function AppointmentBoardPage() {
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col gap-3 p-4 transition-[padding] md:p-6"
+      className="flex h-[calc(100svh-3.5rem)] min-h-0 min-w-0 flex-col gap-2 overflow-hidden p-3 md:gap-3 md:p-6"
       style={{
-        paddingRight: drawerOpen ? "calc(min(96vw, 440px) + 12px)" : undefined,
+        paddingRight:
+          drawerOpen && !isMobile ? "calc(min(96vw, 440px) + 12px)" : undefined,
       }}
     >
       {/* 工具条 */}
@@ -862,7 +900,7 @@ export function AppointmentBoardPage() {
             <TabsTrigger value="day">日</TabsTrigger>
           </TabsList>
         </Tabs>{" "}
-        <span className="text-sm font-medium">
+        <span className="text-sm font-medium whitespace-nowrap">
           {view === "week"
             ? `${dayjs(from).format("M月D日")} - ${dayjs(to).format("M月D日")}`
             : `${dayjs(dayDate).format("YYYY年M月D日")} ${
@@ -879,7 +917,7 @@ export function AppointmentBoardPage() {
             if (v) setDoctorFilter(v);
           }}
         >
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-36 max-md:min-w-0 max-md:flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -891,7 +929,7 @@ export function AppointmentBoardPage() {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5">
           {LEGEND_KEYS.map((key) => {
             const tone = APPOINTMENT_TONES[key];
             const off = hidden.has(key);
@@ -900,7 +938,7 @@ export function AppointmentBoardPage() {
                 key={key}
                 type="button"
                 onClick={() => toggleLegend(key)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-opacity ${
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm transition-opacity ${
                   off ? "opacity-35" : ""
                 }`}
                 style={{
@@ -922,7 +960,7 @@ export function AppointmentBoardPage() {
             );
           })}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 max-md:w-full max-md:justify-end">
           {can(me, "appointment.settings") ? (
             <Button type="button" variant="outline" onClick={openSettings}>
               <Settings className="size-4" />
@@ -937,6 +975,9 @@ export function AppointmentBoardPage() {
                 setEditing(null);
                 setDraftDate(view === "day" ? dayDate : from);
                 setDraftStart(meta?.workStart ?? "08:30");
+                setDraftDoctor(
+                  view === "day" && doctorFilter !== "all" ? doctorFilter : "",
+                );
                 setDrawerOpen(true);
               }}
             >
@@ -966,8 +1007,30 @@ export function AppointmentBoardPage() {
           ))}
         </div>
       ) : null}
+      {isMobile && pending.length ? (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {pending.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                if (drawerOpen) return;
+                setEditing(pendingToCard(p));
+                setDrawerOpen(true);
+              }}
+              className="shrink-0 rounded-lg border border-pink-200 bg-pink-50/50 px-2 py-1.5 text-left text-sm"
+            >
+              <span className="font-medium">{p.patientName}</span>
+              <span className="ml-1 text-muted-foreground">
+                {p.visitDate.slice(5)}
+                {p.doctor ? ` / ${p.doctor}` : ""}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {/* 待定池 + 网格 */}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 min-w-0 flex-1 gap-3">
         <aside
           className="hidden shrink-0 flex-col md:flex"
           style={{
@@ -1017,15 +1080,18 @@ export function AppointmentBoardPage() {
             ) : null}
           </ScrollArea>
         </aside>
-        <ScrollArea className="min-h-0 flex-1 bg-card" scrollbars="both">
+        <ScrollArea
+          className="min-h-0 min-w-0 flex-1 bg-card"
+          scrollbars="both"
+        >
           {loading ? (
             <div className="flex h-64 w-full items-center justify-center">
               <Spinner className="size-8 opacity-60" />
             </div>
           ) : (
-            <div className="relative flex min-w-[900px] flex-1 flex-col">
-              <div className="sticky top-0 z-10 flex border-b border-border bg-card/95 backdrop-blur">
-                <div className="w-16 shrink-0" />
+            <div className="relative flex min-w-max flex-1 flex-col">
+              <div className="sticky top-0 z-30 flex border-b border-border bg-card/95 backdrop-blur">
+                <div className="sticky left-0 z-40 w-16 shrink-0 bg-card" />
                 {columns.map((col) => {
                   const isToday = col.date === today;
                   const count =
@@ -1036,11 +1102,11 @@ export function AppointmentBoardPage() {
                   return (
                     <div
                       key={col.key}
-                      className={`flex flex-1 flex-col items-center border-l border-border/50 py-2 text-sm ${
+                      className={`flex min-w-[7.5rem] flex-1 flex-col items-center border-l border-border/50 py-2 text-sm md:min-w-[8.5rem] ${
                         isToday ? "bg-primary/10 font-medium text-primary" : ""
                       }`}
                     >
-                      <span>{col.label}</span>
+                      <span className="whitespace-nowrap">{col.label}</span>
                       <span className="text-sm opacity-70">{count} 预约</span>
                     </div>
                   );
@@ -1048,7 +1114,7 @@ export function AppointmentBoardPage() {
               </div>
 
               <div className="flex">
-                <div className="w-16 shrink-0">
+                <div className="sticky left-0 z-20 w-16 shrink-0 bg-card">
                   <div className="relative" style={{ height: gridHeight }}>
                     {Array.from(
                       { length: (DAY_END - DAY_START) / 15 },
@@ -1093,7 +1159,7 @@ export function AppointmentBoardPage() {
                   return (
                     <div
                       key={col.key}
-                      className={`relative flex-1 border-l border-border/50 ${
+                      className={`relative min-w-[7.5rem] flex-1 border-l border-border/50 md:min-w-[8.5rem] ${
                         col.date === today
                           ? "bg-primary/[0.05]"
                           : view === "week" &&
@@ -1105,21 +1171,14 @@ export function AppointmentBoardPage() {
                       data-col-date={col.date}
                       data-col-doctor={col.doctor}
                       onPointerDown={(e) => beginNewDrag(e, col)}
+                      onClick={(e) => {
+                        if (!phoneBoard()) return;
+                        if ((e.target as HTMLElement).closest("button")) return;
+                        openCreateAt(col, e.clientY, e.currentTarget);
+                      }}
                       onDoubleClick={(e) => {
-                        if (!can(me, "appointment.create")) return;
-                        if (drawerOpen) return;
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const raw =
-                          DAY_START + (e.clientY - rect.top) / PX_PER_MIN;
-                        const snapped = Math.min(
-                          DAY_END - 15,
-                          Math.max(DAY_START, Math.round(raw / 15) * 15),
-                        );
-                        setDraftDate(col.date);
-                        setDraftStart(timeAt(snapped));
-                        setDraftDuration(15);
-                        setEditing(null);
-                        setDrawerOpen(true);
+                        if (phoneBoard()) return;
+                        openCreateAt(col, e.clientY, e.currentTarget);
                       }}
                     >
                       {HOUR_LINES.map((m) => (
@@ -1155,11 +1214,14 @@ export function AppointmentBoardPage() {
                         const active =
                           drag?.kind === "new" &&
                           drag.moved &&
-                          drag.date === col.date;
+                          drag.date === col.date &&
+                          (view === "week" || drag.doctor === col.doctor);
                         const placed =
                           drawerOpen &&
                           !editing &&
                           draftDate === col.date &&
+                          (view === "week" ||
+                            (!!draftDoctor && draftDoctor === col.doctor)) &&
                           !(drag?.kind === "new" && drag.moved);
                         if (!active && !placed) return null;
                         const start = active ? drag.start : draftStart;
@@ -1170,7 +1232,10 @@ export function AppointmentBoardPage() {
                         return (
                           <div
                             onPointerDown={beginFloatDrag}
-                            className="absolute right-[2px] left-[2px] z-20 cursor-grab touch-none overflow-hidden rounded-lg border-l-[3px] border-slate-500 bg-slate-600 px-2 py-0.5 text-left text-sm leading-tight text-white shadow-md select-none"
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute right-[2px] left-[2px] z-20 overflow-hidden rounded-lg border-l-[3px] border-slate-500 bg-slate-600 px-2 py-0.5 text-left text-sm leading-tight text-white shadow-md select-none ${
+                              isMobile ? "" : "cursor-grab touch-none"
+                            }`}
                             style={{
                               top,
                               height: Math.max(16, dur * PX_PER_MIN - 2),
@@ -1186,25 +1251,31 @@ export function AppointmentBoardPage() {
                                 {start} - {timeAt(minutesOf(start) + dur)}
                               </span>
                             ) : null}
-                            <span
-                              className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onMouseDown={(e) => {
-                                e.stopPropagation();
-                                e.preventDefault();
-                                setDraftResize({
-                                  startY: e.clientY,
-                                  origDuration: dur,
-                                });
-                              }}
-                            />
+                            {isMobile ? null : (
+                              <span
+                                className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onMouseDown={(e) => {
+                                  if (isMobile) return;
+                                  e.stopPropagation();
+                                  e.preventDefault();
+                                  setDraftResize({
+                                    startY: e.clientY,
+                                    origDuration: dur,
+                                  });
+                                }}
+                              />
+                            )}
                           </div>
                         );
                       })()}
                       {drag &&
                       drag.moved &&
                       drag.kind === "pending" &&
-                      drag.date === col.date ? (
+                      drag.date === col.date &&
+                      (view === "week" ||
+                        !drag.doctor ||
+                        drag.doctor === col.doctor) ? (
                         <div
                           className="pointer-events-none absolute right-[2px] left-[2px] z-20 overflow-hidden rounded-lg border-l-[3px] px-2 py-0.5 text-left text-sm leading-tight shadow-md"
                           style={{
@@ -1244,6 +1315,7 @@ export function AppointmentBoardPage() {
                             type="button"
                             onPointerDown={(e) => beginCardDrag(e, card)}
                             onClick={(e) => {
+                              e.stopPropagation();
                               if (!canOperate(card.id)) return;
                               if (Date.now() - lastResizeAt.current < 400) {
                                 return;
@@ -1255,7 +1327,9 @@ export function AppointmentBoardPage() {
                               setSelected(card);
                               setPopoverOpen(true);
                             }}
-                            className="absolute touch-none overflow-hidden rounded-lg border-l-[3px] px-2 py-0.5 text-left text-sm leading-tight shadow-sm transition-shadow select-none hover:shadow-md"
+                            className={`absolute overflow-hidden rounded-lg border-l-[3px] px-2 py-0.5 text-left text-sm leading-tight shadow-sm transition-shadow select-none hover:shadow-md ${
+                              isMobile ? "" : "touch-none"
+                            }`}
                             style={{
                               top,
                               height,
@@ -1279,7 +1353,7 @@ export function AppointmentBoardPage() {
                               <span className="truncate font-semibold">
                                 {card.patientName}
                               </span>
-                              {card.doctor ? (
+                              {view === "week" && card.doctor ? (
                                 <span className="shrink-0 truncate text-sm text-muted-foreground">
                                   {` / ${card.doctor}`}
                                 </span>
@@ -1295,25 +1369,28 @@ export function AppointmentBoardPage() {
                                 {card.startTime} - {previewEnd}
                               </span>
                             ) : null}
-                            <span
-                              className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onMouseDown={(e) => {
-                                if (card.visitId != null) return;
-                                e.stopPropagation();
-                                e.preventDefault();
-                                lastResizeAt.current = Date.now();
-                                const end =
-                                  card.endTime ||
-                                  plusMinutes(card.startTime, 30);
-                                setResize({
-                                  card,
-                                  startY: e.clientY,
-                                  origEnd: end,
-                                });
-                                setResizeEnd(end);
-                              }}
-                            />
+                            {isMobile ? null : (
+                              <span
+                                className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onMouseDown={(e) => {
+                                  if (isMobile) return;
+                                  if (card.visitId != null) return;
+                                  e.stopPropagation();
+                                  e.preventDefault();
+                                  lastResizeAt.current = Date.now();
+                                  const end =
+                                    card.endTime ||
+                                    plusMinutes(card.startTime, 30);
+                                  setResize({
+                                    card,
+                                    startY: e.clientY,
+                                    origEnd: end,
+                                  });
+                                  setResizeEnd(end);
+                                }}
+                              />
+                            )}
                           </button>
                         );
                       })}
@@ -1342,7 +1419,7 @@ export function AppointmentBoardPage() {
           side="right"
           align="start"
           sideOffset={8}
-          className="w-[380px] gap-0 overflow-hidden rounded-xl p-0"
+          className="w-[min(380px,calc(100vw-1.5rem))] gap-0 overflow-hidden rounded-xl p-0"
         >
           {selected ? (
             <>
@@ -1674,6 +1751,7 @@ export function AppointmentBoardPage() {
         defaultDate={draftDate}
         defaultStart={draftStart}
         defaultDuration={draftDuration}
+        defaultDoctor={draftDoctor}
         durationSync={editing ? undefined : draftDuration}
         timeSync={timeSync}
         onScheduleChange={(v) => {
@@ -1681,6 +1759,7 @@ export function AppointmentBoardPage() {
           setDraftDate(v.visitDate);
           setDraftStart(v.startTime);
           setDraftDuration(v.durationMinutes);
+          setDraftDoctor(v.doctor);
         }}
         onSaved={() => {
           setPendingMove(null);
