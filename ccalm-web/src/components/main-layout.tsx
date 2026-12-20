@@ -46,11 +46,11 @@ export function MainLayout() {
     <SidebarProvider defaultOpen={false}>
       <AppSidebar collapsible="offcanvas" />
       <SidebarInset>
-        <header className="sticky top-0 z-40 grid min-h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b bg-background px-4 py-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <header className="sticky top-0 z-40 flex min-h-14 shrink-0 items-center gap-2 border-b bg-background px-4 py-2">
+          <div className="flex shrink-0 items-center gap-2">
             <SidebarTrigger className="size-9" />
-            <NavigationMenu className="hidden md:block">
-              <NavigationMenuList>
+            <NavigationMenu className="hidden 2xl:flex [&_[data-slot=navigation-menu-link]]:whitespace-nowrap [&_[data-slot=navigation-menu-trigger]]:whitespace-nowrap">
+              <NavigationMenuList className="flex-nowrap">
                 <NavigationMenuItem>
                   <NavigationMenuLink
                     render={<Link to={workbenchNavItem.url} />}
@@ -165,20 +165,25 @@ export function MainLayout() {
               </NavigationMenuList>
             </NavigationMenu>
           </div>
-          <div className="flex items-center justify-center gap-2 justify-self-center">
-            {can(me, "patient.view") ? <HeaderPatientSearch /> : null}
+          <div className="flex min-w-0 flex-1 items-center gap-2 2xl:justify-center">
+            {can(me, "patient.view") ? (
+              <div className="min-w-0 flex-1 2xl:w-72 2xl:max-w-72 2xl:min-w-40 2xl:flex-initial">
+                <HeaderPatientSearch />
+              </div>
+            ) : null}
             {can(me, "patient.edit") ? (
               <Button
                 type="button"
                 variant="outline"
+                className="max-md:size-8 max-md:px-0"
                 onClick={() => setCreateOpen(true)}
               >
                 <Plus className="size-3.5" />
-                新增患者
+                <span className="max-md:hidden">新增患者</span>
               </Button>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 justify-self-end">
+          <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
             <MakeupTodoButton />
           </div>
         </header>

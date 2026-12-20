@@ -103,7 +103,7 @@ export function HeaderPatientSearch() {
         if (p) openPatient(p);
       }}
     >
-      <div ref={anchorRef} className="w-72">
+      <div ref={anchorRef} className="w-full min-w-0">
         <ComboboxInput
           placeholder="姓名 / 手机 / 病历号"
           showTrigger={false}
