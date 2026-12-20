@@ -31,8 +31,13 @@ import {
   planItemDoneDate,
   type PlanLinkInput,
 } from "./record-rules";
+import { normalizeRecordImageIds } from "./record-images";
 
 const RECORD_INCLUDE = {
+  images: {
+    orderBy: { sort: "asc" as const },
+    include: { image: true },
+  },
   planItems: {
     orderBy: { sort: "asc" },
     include: {
@@ -102,6 +107,20 @@ function mapRecord(r: RecordWithPlan) {
     advice: r.advice,
     remark: r.remark,
     planStoppedAt: r.planStoppedAt,
+    images: r.images.map((link) => ({
+      id: link.image.id,
+      patientId: link.image.patientId,
+      visitId: link.image.visitId,
+      category: link.image.category,
+      subcategory: link.image.subcategory,
+      takenDate: link.image.takenDate,
+      takenTime: link.image.takenTime,
+      originalName: link.image.originalName,
+      mimeType: link.image.mimeType,
+      size: link.image.size,
+      remark: link.image.remark,
+      createdAt: link.image.createdAt.toISOString(),
+    })),
     planLinks: r.planLinks.map((l) => ({
       planItemId: l.planItemId,
       teeth: l.planItem.teeth,
@@ -339,6 +358,31 @@ export class MedicalRecordsService {
     }
   }
 
+  private async syncRecordImages(
+    tx: Prisma.TransactionClient,
+    recordId: number,
+    patientId: number,
+    rawIds: number[] | undefined,
+  ) {
+    if (rawIds === undefined) return;
+    const imageIds = normalizeRecordImageIds(rawIds);
+    if (imageIds.length) {
+      const rows = await tx.patientImage.findMany({
+        where: { id: { in: imageIds }, patientId },
+        select: { id: true },
+      });
+      if (rows.length !== imageIds.length) {
+        throw new BadRequestException("相关影像不属于该患者");
+      }
+    }
+    await tx.medicalRecordImage.deleteMany({ where: { recordId } });
+    if (imageIds.length) {
+      await tx.medicalRecordImage.createMany({
+        data: imageIds.map((imageId, sort) => ({ recordId, imageId, sort })),
+      });
+    }
+  }
+
   private toData(dto: SaveMedicalRecordDto) {
     const content = pickRecordContent(dto.type, dto);
     if (isTreatmentRequired(dto.type) && !hasTreatment(content.treatment)) {
@@ -494,6 +538,12 @@ export class MedicalRecordsService {
         ? links
         : await this.resolveIndexPlanLinks(tx, created.id, dto);
       await this.writePlanLinks(tx, created.id, planLinkRows);
+      await this.syncRecordImages(
+        tx,
+        created.id,
+        dto.patientId,
+        dto.imageIds ?? [],
+      );
       const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id: created.id },
         include: RECORD_INCLUDE,
@@ -527,6 +577,7 @@ export class MedicalRecordsService {
         ? links
         : await this.resolveIndexPlanLinks(tx, id, dto);
       await this.writePlanLinks(tx, id, planLinkRows);
+      await this.syncRecordImages(tx, id, dto.patientId, dto.imageIds);
       const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id },
         include: RECORD_INCLUDE,

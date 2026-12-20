@@ -8,6 +8,7 @@ import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { daysSinceVisit } from "../orthodontics/follow-up";
+import { PatientImagesService } from "../patient-images/patient-images.service";
 import { MergePatientsDto } from "./dto/merge-patients.dto";
 import { SavePatientDto } from "./dto/save-patient.dto";
 import { CreateTagDto, UpdateTagDto } from "./dto/save-tag.dto";
@@ -27,7 +28,10 @@ import {
 
 @Injectable()
 export class PatientsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: PatientImagesService,
+  ) {}
 
   private normalizeBirthday(raw?: string | null): string | null {
     const s = raw?.trim();
@@ -436,6 +440,7 @@ export class PatientsService {
       await tx.implantVisit.updateMany(move);
       await tx.implantPending.updateMany(move);
       await tx.orthodonticsPatient.updateMany(move);
+      await tx.patientImage.updateMany(move);
       await tx.patient.deleteMany({ where: { id: { in: sourceIds } } });
       await tx.patient.update({
         where: { id: dto.targetId },
@@ -449,7 +454,9 @@ export class PatientsService {
   async remove(id: number) {
     const existing = await this.prisma.patient.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException("患者不存在");
+    const imageKeys = await this.images.removeFilesForPatient(id);
     await this.prisma.patient.delete({ where: { id } });
+    this.images.unlinkStorageKeys(imageKeys);
     return { ok: true };
   }
 }

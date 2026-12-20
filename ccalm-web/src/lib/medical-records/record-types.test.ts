@@ -9,6 +9,7 @@ import {
   returnTypeForFirst,
   MEDICAL_RECORD_FIELDS,
   medicalRecordFieldLabel,
+  shouldInsertRelatedImages,
   planCourseStatus,
   discountPercentFromAmount,
   planItemAmount,
@@ -55,6 +56,14 @@ describe("record-types", () => {
   it("字段标签取 MEDICAL_RECORD_FIELD_LABELS", () => {
     expect(medicalRecordFieldLabel("presentIllness")).toBe("现病史");
     expect(medicalRecordFieldLabel("oralExam")).toBe("口腔检查");
+  });
+
+  it("相关影像插在检查字段后，普通复诊放最前", () => {
+    expect(shouldInsertRelatedImages("first", "auxiliaryExam")).toBe(true);
+    expect(shouldInsertRelatedImages("orthoFirst", "oralExam")).toBe(false);
+    expect(shouldInsertRelatedImages("orthoReturn", "oralExam")).toBe(true);
+    expect(shouldInsertRelatedImages("return", null)).toBe(true);
+    expect(shouldInsertRelatedImages("return", "treatment")).toBe(false);
   });
 
   it("初诊可有处置字段但不强制", () => {

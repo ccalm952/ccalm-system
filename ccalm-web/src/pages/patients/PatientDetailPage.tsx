@@ -17,6 +17,7 @@ import { PatientChargesTab } from "./patient-charges-tab";
 import type { PatientDetail, PatientTab } from "./patient-detail-types";
 import { PatientFollowUpsTab } from "./patient-followups-tab";
 import { PatientFormDialog } from "./patient-form-dialog";
+import { PatientImagesTab } from "./patient-images-tab";
 import { PatientInfoTab } from "./patient-info-tab";
 import { PatientRecordsTab } from "./patient-records-tab";
 import { PatientSidebar } from "./patient-sidebar";
@@ -27,6 +28,7 @@ const TABS: { value: PatientTab; label: string }[] = [
   { value: "info", label: "患者信息" },
   { value: "visits", label: "就诊记录" },
   { value: "records", label: "电子病历" },
+  { value: "images", label: "影像" },
   { value: "followUp", label: "随访" },
   { value: "charges", label: "收费" },
 ];
@@ -160,6 +162,9 @@ export function PatientDetailPage() {
                 focusVisitId={focusVisit > 0 ? focusVisit : null}
                 onEditingChange={setEditingRecord}
               />
+            ) : null}
+            {tab === "images" ? (
+              <PatientImagesTab patientId={patient.id} />
             ) : null}
             {tab === "followUp" ? (
               <PatientFollowUpsTab patientId={patient.id} />
