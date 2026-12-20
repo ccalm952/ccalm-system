@@ -56,6 +56,9 @@ export function ChargePaymentDialog({
   const [visitId, setVisitId] = React.useState(NO_VISIT);
   const [doctor, setDoctor] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const heldOrder = React.useRef(order);
+  if (order) heldOrder.current = order;
+  const shownOrder = order ?? heldOrder.current;
 
   const visitItems = [
     { value: NO_VISIT, label: "不关联就诊" },
@@ -111,27 +114,29 @@ export function ChargePaymentDialog({
         <DialogHeader>
           <DialogTitle>收款</DialogTitle>
         </DialogHeader>
-        {order ? (
+        {shownOrder ? (
           <div className="grid gap-4">
             <div className="grid grid-cols-3 gap-2 tabular-nums">
               <div>
                 <div className="text-muted-foreground">应收</div>
                 <div className="font-medium">
-                  {formatMoney(order.receivable)}
+                  {formatMoney(shownOrder.receivable)}
                 </div>
               </div>
               <div>
                 <div className="text-muted-foreground">已收</div>
-                <div className="font-medium">{formatMoney(order.paid)}</div>
+                <div className="font-medium">
+                  {formatMoney(shownOrder.paid)}
+                </div>
               </div>
               <div>
                 <div className="text-muted-foreground">欠费</div>
                 <div className="font-medium text-destructive">
-                  {formatMoney(order.owed)}
+                  {formatMoney(shownOrder.owed)}
                 </div>
               </div>
             </div>
-            {order.payments.length ? (
+            {shownOrder.payments.length ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -143,7 +148,7 @@ export function ChargePaymentDialog({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {order.payments.map((p) => (
+                  {shownOrder.payments.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell>{p.paidAt}</TableCell>
                       <TableCell>{p.method || "—"}</TableCell>
@@ -165,7 +170,7 @@ export function ChargePaymentDialog({
                 </TableBody>
               </Table>
             ) : null}
-            {order.owed > 0 && order.status !== "void" ? (
+            {shownOrder.owed > 0 && shownOrder.status !== "void" ? (
               <>
                 <Input
                   type="number"
@@ -249,7 +254,7 @@ export function ChargePaymentDialog({
           >
             取消
           </Button>
-          {order && order.owed > 0 && order.status !== "void" ? (
+          {shownOrder && shownOrder.owed > 0 && shownOrder.status !== "void" ? (
             <Button type="button" disabled={saving} onClick={() => void save()}>
               确定
             </Button>

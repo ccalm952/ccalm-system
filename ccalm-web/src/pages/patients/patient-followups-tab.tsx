@@ -43,6 +43,12 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
   const [completing, setCompleting] = React.useState<FollowUp | null>(null);
   const [cancelling, setCancelling] = React.useState<FollowUp | null>(null);
   const [deleting, setDeleting] = React.useState<FollowUp | null>(null);
+  const heldCancelling = React.useRef(cancelling);
+  if (cancelling) heldCancelling.current = cancelling;
+  const shownCancelling = cancelling ?? heldCancelling.current;
+  const heldDeleting = React.useRef(deleting);
+  if (deleting) heldDeleting.current = deleting;
+  const shownDeleting = deleting ?? heldDeleting.current;
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -222,7 +228,7 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
           <AlertDialogHeader>
             <AlertDialogTitle>取消随访</AlertDialogTitle>
             <AlertDialogDescription>
-              确定取消 {cancelling?.planDate} 的随访吗？
+              确定取消 {shownCancelling?.planDate} 的随访吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -244,7 +250,7 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
           <AlertDialogHeader>
             <AlertDialogTitle>删除随访</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除 {deleting?.planDate} 的随访吗？删除后不可恢复。
+              确定删除 {shownDeleting?.planDate} 的随访吗？删除后不可恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

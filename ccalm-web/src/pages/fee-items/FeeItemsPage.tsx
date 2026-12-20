@@ -53,6 +53,12 @@ export function FeeItemsPage() {
   const [name, setName] = React.useState("");
   const [price, setPrice] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const heldEditing = React.useRef(editing);
+  if (editing) heldEditing.current = editing;
+  const shownEditing = editing ?? heldEditing.current;
+  const heldRemoving = React.useRef(removing);
+  if (removing) heldRemoving.current = removing;
+  const shownRemoving = removing ?? heldRemoving.current;
 
   const load = React.useCallback(async () => {
     try {
@@ -271,11 +277,11 @@ export function FeeItemsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editing?.kind === "category"
-                ? editing.category
+              {shownEditing?.kind === "category"
+                ? shownEditing.category
                   ? "重命名分类"
                   : "添加分类"
-                : editing?.item
+                : shownEditing?.item
                   ? "编辑项目"
                   : "添加项目"}
             </DialogTitle>
@@ -283,12 +289,12 @@ export function FeeItemsPage() {
           <div className="grid gap-4">
             <Input
               placeholder={
-                editing?.kind === "category" ? "分类名称" : "项目名称"
+                shownEditing?.kind === "category" ? "分类名称" : "项目名称"
               }
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            {editing?.kind === "item" ? (
+            {shownEditing?.kind === "item" ? (
               <Input
                 type="number"
                 min={0}
@@ -324,9 +330,9 @@ export function FeeItemsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              {removing?.kind === "category"
-                ? `确定删除分类「${removing.category.name}」吗？`
-                : `确定删除项目「${removing?.item.name ?? ""}」吗？若病历治疗计划或收费单仍在使用，将无法删除。`}
+              {shownRemoving?.kind === "category"
+                ? `确定删除分类「${shownRemoving.category.name}」吗？`
+                : `确定删除项目「${shownRemoving?.item.name ?? ""}」吗？若病历治疗计划或收费单仍在使用，将无法删除。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

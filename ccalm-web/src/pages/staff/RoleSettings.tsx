@@ -54,6 +54,9 @@ export function RoleSettings({
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [removing, setRemoving] = React.useState<Role | null>(null);
+  const heldRemoving = React.useRef(removing);
+  if (removing) heldRemoving.current = removing;
+  const shownRemoving = removing ?? heldRemoving.current;
 
   React.useEffect(() => {
     if (!draft && roles.length) {
@@ -397,7 +400,7 @@ export function RoleSettings({
           <AlertDialogHeader>
             <AlertDialogTitle>删除角色</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除「{removing?.name}」吗？有成员时无法删除。
+              确定删除「{shownRemoving?.name}」吗？有成员时无法删除。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

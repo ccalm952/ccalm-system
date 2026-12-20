@@ -255,6 +255,10 @@ export function WarehouseLedgerPage() {
   const [deleteItemTarget, setDeleteItemTarget] =
     React.useState<WarehouseItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const heldDeleteItemTarget = React.useRef(deleteItemTarget);
+  if (deleteItemTarget) heldDeleteItemTarget.current = deleteItemTarget;
+  const shownDeleteItemTarget =
+    deleteItemTarget ?? heldDeleteItemTarget.current;
 
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const itemsRequestRef = React.useRef(0);
@@ -878,8 +882,8 @@ export function WarehouseLedgerPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>删除确认</AlertDialogTitle>
               <AlertDialogDescription>
-                {deleteItemTarget
-                  ? `确定删除「${deleteItemTarget.name}」吗？将同时删除其全部出入库流水，且不可恢复。`
+                {shownDeleteItemTarget
+                  ? `确定删除「${shownDeleteItemTarget.name}」吗？将同时删除其全部出入库流水，且不可恢复。`
                   : null}
               </AlertDialogDescription>
             </AlertDialogHeader>

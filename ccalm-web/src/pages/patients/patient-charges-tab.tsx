@@ -78,6 +78,9 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
   const [paying, setPaying] = React.useState<ChargeOrder | null>(null);
   const [collectOpen, setCollectOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState<Confirm | null>(null);
+  const heldConfirm = React.useRef(confirm);
+  if (confirm) heldConfirm.current = confirm;
+  const shownConfirm = confirm ?? heldConfirm.current;
   const [expandedPayments, setExpandedPayments] = React.useState<Set<number>>(
     () => new Set(),
   );
@@ -397,12 +400,12 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm?.action === "void" ? "作废" : "删除"}
+              {shownConfirm?.action === "void" ? "作废" : "删除"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm?.action === "void"
-                ? `确定作废 ${confirm.order.chargeDate} 的收费单吗？作废后不再计入应收和欠费。`
-                : `确定删除 ${confirm?.order.chargeDate ?? ""} 的收费单吗？收款记录会一并删除。`}
+              {shownConfirm?.action === "void"
+                ? `确定作废 ${shownConfirm.order.chargeDate} 的收费单吗？作废后不再计入应收和欠费。`
+                : `确定删除 ${shownConfirm?.order.chargeDate ?? ""} 的收费单吗？收款记录会一并删除。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

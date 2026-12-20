@@ -47,6 +47,9 @@ export function PatientVisitsTab({
   const [loading, setLoading] = React.useState(true);
   const [deleting, setDeleting] = React.useState<PatientVisit | null>(null);
   const [editing, setEditing] = React.useState<PatientVisit | null>(null);
+  const heldDeleting = React.useRef(deleting);
+  if (deleting) heldDeleting.current = deleting;
+  const shownDeleting = deleting ?? heldDeleting.current;
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -192,9 +195,9 @@ export function PatientVisitsTab({
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting?.appointmentId != null
-                ? `删除 ${deleting?.visitDate} 的就诊记录会同时删除对应预约，确认吗？`
-                : `确定删除 ${deleting?.visitDate} 的就诊记录吗？关联的病历和收费单会保留。`}
+              {shownDeleting?.appointmentId != null
+                ? `删除 ${shownDeleting?.visitDate} 的就诊记录会同时删除对应预约，确认吗？`
+                : `确定删除 ${shownDeleting?.visitDate} 的就诊记录吗？关联的病历和收费单会保留。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
