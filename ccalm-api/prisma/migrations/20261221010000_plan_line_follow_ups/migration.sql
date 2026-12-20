@@ -7,6 +7,17 @@ CREATE TABLE "PlanItemFollowUp_new" (
     CONSTRAINT "PlanItemFollowUp_new_pkey" PRIMARY KEY ("recordId","planLineId")
 );
 
+-- 无明细但已挂复诊的计划组先补一行，避免丢掉处理/完成状态
+INSERT INTO "TreatmentPlanLine" ("planItemId", "sort", "name", "teeth", "remark")
+SELECT i."id", 0, '治疗计划', '', ''
+FROM "TreatmentPlanItem" i
+WHERE EXISTS (
+  SELECT 1 FROM "PlanItemFollowUp" f WHERE f."planItemId" = i."id"
+)
+AND NOT EXISTS (
+  SELECT 1 FROM "TreatmentPlanLine" l WHERE l."planItemId" = i."id"
+);
+
 INSERT INTO "PlanItemFollowUp_new" ("recordId", "planLineId", "completes")
 SELECT f."recordId", l."id", f."completes"
 FROM "PlanItemFollowUp" f

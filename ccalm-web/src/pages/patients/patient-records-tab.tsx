@@ -234,12 +234,15 @@ function PlanFollowUps({
     return {
       record: r,
       treatment: matched.length || !r.treatment.length ? matched : r.treatment,
+      completedCount: r.planLinks.filter(
+        (l) => l.planItemId === planItemId && l.completes,
+      ).length,
     };
   });
   if (!rows.length) return null;
   return (
     <div className="flex flex-col divide-y rounded-lg bg-muted/50 px-4">
-      {rows.map(({ record: r, treatment }) => (
+      {rows.map(({ record: r, treatment, completedCount }) => (
         <div
           key={r.id}
           className="grid grid-cols-[6rem_1fr_auto_auto_auto] items-center gap-4 py-3"
@@ -284,11 +287,9 @@ function PlanFollowUps({
               </div>
             ) : null}
           </div>
-          {r.planLinks.some(
-            (l) => l.planItemId === planItemId && l.completes,
-          ) ? (
+          {completedCount ? (
             <Badge variant="secondary" className="h-auto text-sm">
-              本行完成
+              完成 {completedCount} 行
             </Badge>
           ) : (
             <span />

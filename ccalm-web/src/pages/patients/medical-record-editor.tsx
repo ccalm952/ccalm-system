@@ -26,6 +26,7 @@ import type { FeeCategory } from "@/lib/fee-catalog/types";
 import type { PatientImage } from "@/lib/patient-images/categories";
 import {
   cleanPlanItems,
+  planLinesKeptOnSave,
   cleanToothEntries,
   hasTreatment,
   isTreatmentRequired,
@@ -79,7 +80,7 @@ type FormState = Record<MedicalRecordTextField, string> &
     nurse: string;
     planLinks: {
       planLineId?: number;
-      planLineIndex?: number;
+      planLineKey?: string;
       completes: boolean;
     }[];
     images: PatientImage[];
@@ -134,7 +135,11 @@ function toForm(
     diagnosis: record?.diagnosis ?? [],
     treatmentPlan: (record?.treatmentPlan ?? []).slice(0, 1).map((g) => ({
       ...g,
-      lines: g.lines ?? [],
+      lines: (g.lines ?? []).map((line) =>
+        line.id != null || line.clientKey
+          ? line
+          : { ...line, clientKey: crypto.randomUUID() },
+      ),
       text: g.text ?? "",
     })),
     treatment: (record?.treatment ?? []).map((e) => ({ ...e })),
@@ -236,15 +241,16 @@ export function MedicalRecordEditor({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  function linkFor(line: { id?: number }, index: number) {
+  function linkFor(line: { id?: number; clientKey?: string }) {
     return form.planLinks.find((l) =>
-      line.id != null ? l.planLineId === line.id : l.planLineIndex === index,
+      line.id != null
+        ? l.planLineId === line.id
+        : l.planLineKey === line.clientKey,
     );
   }
 
   function setRowLink(
-    line: { id?: number },
-    index: number,
+    line: { id?: number; clientKey?: string },
     link: boolean,
     completes: boolean,
   ) {
@@ -254,14 +260,14 @@ export function MedicalRecordEditor({
         ...f.planLinks.filter((l) =>
           line.id != null
             ? l.planLineId !== line.id
-            : l.planLineIndex !== index,
+            : l.planLineKey !== line.clientKey,
         ),
         ...(link
           ? [
               {
                 ...(line.id != null
                   ? { planLineId: line.id }
-                  : { planLineIndex: index }),
+                  : { planLineKey: line.clientKey }),
                 completes,
               },
             ]
@@ -271,11 +277,10 @@ export function MedicalRecordEditor({
   }
 
   function renderLineChecks(
-    line: { id?: number; doneDate?: string | null },
-    index: number,
+    line: { id?: number; clientKey?: string; doneDate?: string | null },
     doneHere: boolean,
   ) {
-    const link = linkFor(line, index);
+    const link = linkFor(line);
     if (line.doneDate && !doneHere) {
       return (
         <Badge variant="secondary" className="h-auto text-sm">
@@ -289,7 +294,7 @@ export function MedicalRecordEditor({
           <Checkbox
             checked={link != null}
             onCheckedChange={(checked) =>
-              setRowLink(line, index, checked === true, false)
+              setRowLink(line, checked === true, false)
             }
           />
           本次处理
@@ -299,7 +304,7 @@ export function MedicalRecordEditor({
             checked={link?.completes ?? false}
             disabled={link == null}
             onCheckedChange={(checked) =>
-              setRowLink(line, index, true, checked === true)
+              setRowLink(line, true, checked === true)
             }
           />
           本行已完成
@@ -334,12 +339,45 @@ export function MedicalRecordEditor({
     setSaving(true);
     try {
       const cleanPlan = cleanPlanItems(form.treatmentPlan);
-      const planLineCount = cleanPlan[0]?.lines.length ?? 0;
-      const planLinks = form.planLinks.filter(
-        (l) =>
-          l.planLineId != null ||
-          (l.planLineIndex != null && l.planLineIndex < planLineCount),
-      );
+      const firstVisit = form.type === "first" || form.type === "orthoFirst";
+      const keptLines =
+        firstVisit && form.treatmentPlan[0]
+          ? planLinesKeptOnSave(form.treatmentPlan[0])
+          : [];
+      const planLinks: {
+        planLineId?: number;
+        planLineIndex?: number;
+        completes: boolean;
+      }[] = [];
+      if (firstVisit) {
+        for (const l of form.planLinks) {
+          if (l.planLineId != null) {
+            if (keptLines.some((line) => line.id === l.planLineId)) {
+              planLinks.push({
+                planLineId: l.planLineId,
+                completes: l.completes,
+              });
+            }
+            continue;
+          }
+          if (!l.planLineKey) continue;
+          const planLineIndex = keptLines.findIndex(
+            (line) => line.clientKey === l.planLineKey,
+          );
+          if (planLineIndex >= 0) {
+            planLinks.push({ planLineIndex, completes: l.completes });
+          }
+        }
+      } else {
+        for (const l of form.planLinks) {
+          if (l.planLineId != null) {
+            planLinks.push({
+              planLineId: l.planLineId,
+              completes: l.completes,
+            });
+          }
+        }
+      }
       const body = {
         patientId,
         type: form.type,
@@ -521,10 +559,9 @@ export function MedicalRecordEditor({
                   renderDetail={(index) => (
                     <PlanQuoteView
                       item={plan.items[index]}
-                      renderLineExtra={(line, lineIndex) =>
+                      renderLineExtra={(line) =>
                         renderLineChecks(
                           line,
-                          lineIndex,
                           record?.planLinks.some(
                             (l) =>
                               line.id != null &&
@@ -559,10 +596,9 @@ export function MedicalRecordEditor({
                       onValueChange={(v) => set("treatmentPlan", v)}
                       renderLineExtra={
                         form.type === "first" || form.type === "orthoFirst"
-                          ? (line, index) =>
+                          ? (line) =>
                               renderLineChecks(
                                 line,
-                                index,
                                 record?.planLinks.some(
                                   (l) =>
                                     line.id != null &&

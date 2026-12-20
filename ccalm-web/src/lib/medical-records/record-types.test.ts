@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cleanPlanItems,
+  planLinesKeptOnSave,
   cleanToothEntries,
   hasTreatment,
   isReturnRecordType,
@@ -166,6 +167,41 @@ describe("record-types", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("保存时丢掉组外牙位明细，勾选下标按留下的行计算", () => {
+    const group = {
+      teeth: "17",
+      text: "",
+      lines: [
+        {
+          clientKey: "keep-a",
+          feeItemId: 1,
+          name: "拔除",
+          teeth: "",
+        },
+        {
+          clientKey: "drop",
+          feeItemId: 2,
+          name: "充填",
+          teeth: "18",
+        },
+        {
+          clientKey: "keep-b",
+          feeItemId: 3,
+          name: "根管",
+          teeth: "17",
+        },
+      ],
+    };
+    expect(planLinesKeptOnSave(group).map((line) => line.clientKey)).toEqual([
+      "keep-a",
+      "keep-b",
+    ]);
+    expect(cleanPlanItems([group])[0].lines.map((line) => line.name)).toEqual([
+      "拔除",
+      "根管",
     ]);
   });
 

@@ -78,9 +78,14 @@ export class WorkbenchService {
           planStoppedAt: null,
           planItems: {
             some: {
-              lines: {
-                some: { followUps: { none: { completes: true } } },
-              },
+              OR: [
+                { lines: { none: {} } },
+                {
+                  lines: {
+                    some: { followUps: { none: { completes: true } } },
+                  },
+                },
+              ],
             },
           },
         },

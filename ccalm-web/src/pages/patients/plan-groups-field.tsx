@@ -102,6 +102,7 @@ export const PlanGroupsField = React.forwardRef<
                 unitPrice: fee.price,
                 discountPercent: null,
                 remark: line.remark ?? "",
+                clientKey: line.clientKey ?? crypto.randomUUID(),
               },
         ),
       });
@@ -113,6 +114,7 @@ export const PlanGroupsField = React.forwardRef<
       lines: [
         ...group.lines,
         {
+          clientKey: crypto.randomUUID(),
           feeItemId: fee.id,
           name: fee.name,
           teeth: "",
@@ -175,7 +177,7 @@ export const PlanGroupsField = React.forwardRef<
                   const lineSelected = activeLineIndex === lineIndex;
                   return (
                     <TableRow
-                      key={line.id ?? `line-${lineIndex}`}
+                      key={line.id ?? line.clientKey ?? `line-${lineIndex}`}
                       onClick={() =>
                         setActiveLineIndex(lineSelected ? null : lineIndex)
                       }
