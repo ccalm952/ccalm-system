@@ -50,16 +50,19 @@ type Props = {
   defaultDate: string;
   defaultStart?: string;
   defaultDuration?: number;
+  defaultDoctor?: string;
   durationSync?: number | null;
   onScheduleChange?: (v: {
     visitDate: string;
     startTime: string;
     durationMinutes: number;
+    doctor: string;
   }) => void;
   timeSync?: {
     visitDate: string;
     startTime: string;
     endTime: string;
+    doctor?: string;
     nonce: number;
   } | null;
   onSaved: () => void | Promise<void>;
@@ -125,6 +128,7 @@ export function AppointmentDrawer({
   defaultDate,
   defaultStart = "09:00",
   defaultDuration,
+  defaultDoctor = "",
   durationSync,
   onScheduleChange,
   timeSync,
@@ -136,12 +140,14 @@ export function AppointmentDrawer({
     defaultDate,
     defaultStart,
     defaultDuration,
+    defaultDoctor,
     fallbackDuration: meta?.defaultDuration,
   });
   defaultsRef.current = {
     defaultDate,
     defaultStart,
     defaultDuration,
+    defaultDoctor,
     fallbackDuration: meta?.defaultDuration,
   };
   const [patient, setPatient] = React.useState<PatientMatch | null>(null);
@@ -179,7 +185,7 @@ export function AppointmentDrawer({
           )
         : (d.defaultDuration ?? d.fallbackDuration ?? 30),
     );
-    setDoctor(initial?.doctor ?? "");
+    setDoctor(initial?.doctor ?? d.defaultDoctor ?? "");
     setKind(initial?.kind === "first" ? "first" : "return");
     setItems(initial?.items ?? []);
     setRemark(initial?.remark ?? "");
@@ -190,6 +196,7 @@ export function AppointmentDrawer({
     if (!open || !timeSync) return;
     setVisitDate(timeSync.visitDate);
     setStartTime(timeSync.startTime);
+    if (timeSync.doctor) setDoctor(timeSync.doctor);
     setDuration(
       Math.max(
         15,
@@ -430,6 +437,7 @@ export function AppointmentDrawer({
                             visitDate: v,
                             startTime,
                             durationMinutes: duration,
+                            doctor,
                           });
                         }}
                       />
@@ -442,6 +450,7 @@ export function AppointmentDrawer({
                           visitDate,
                           startTime: v,
                           durationMinutes: duration,
+                          doctor,
                         });
                       }}
                       className="w-28 border-border bg-background"
@@ -462,6 +471,7 @@ export function AppointmentDrawer({
                         visitDate,
                         startTime,
                         durationMinutes: Number(v),
+                        doctor,
                       });
                     }}
                   >
@@ -482,7 +492,15 @@ export function AppointmentDrawer({
                     pool="doctors"
                     placeholder="选择医生"
                     value={doctor}
-                    onValueChange={setDoctor}
+                    onValueChange={(v) => {
+                      setDoctor(v);
+                      onScheduleChange?.({
+                        visitDate,
+                        startTime,
+                        durationMinutes: duration,
+                        doctor: v,
+                      });
+                    }}
                   />
                 </Row>
                 <Row label="预约项目">
