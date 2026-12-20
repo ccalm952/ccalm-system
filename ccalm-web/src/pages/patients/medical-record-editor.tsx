@@ -28,6 +28,7 @@ import {
   cleanToothEntries,
   hasTreatment,
   isTreatmentRequired,
+  isReturnRecordType,
   isEntryField,
   MEDICAL_RECORD_FIELDS,
   MEDICAL_RECORD_TYPE_OPTIONS,
@@ -85,6 +86,7 @@ export type ReturnPlan = {
   items: PlanItem[];
   startItemId: number | null;
   doctor: string;
+  returnType: "return" | "orthoReturn";
 };
 
 const NEW_VISIT = "new";
@@ -114,7 +116,7 @@ function toForm(
   initialVisitId: number | null,
 ): FormState {
   return {
-    type: record?.type ?? (plan ? "return" : "first"),
+    type: record?.type ?? (plan ? plan.returnType : "first"),
     visitLink: defaultVisitLink(record, visits, initialVisitId),
     visitDate: record?.visitDate ?? dayjs().format("YYYY-MM-DD"),
     visitTime: record?.visitTime ?? dayjs().format("HH:mm"),
@@ -171,9 +173,13 @@ export function MedicalRecordEditor({
   const [feeCategories, setFeeCategories] = React.useState<FeeCategory[]>([]);
   const planGroupsRef = React.useRef<PlanGroupsFieldHandle>(null);
 
-  const isReturn = plan != null || record?.type === "return";
+  const lockedReturnType =
+    plan?.returnType ??
+    (record && isReturnRecordType(record.type) ? record.type : null);
   const typeOptions = MEDICAL_RECORD_TYPE_OPTIONS.filter((opt) =>
-    isReturn ? opt.value === "return" : opt.value !== "return",
+    lockedReturnType
+      ? opt.value === lockedReturnType
+      : !isReturnRecordType(opt.value),
   );
   const showFeeCatalog =
     MEDICAL_RECORD_FIELDS[form.type].includes("treatmentPlan");

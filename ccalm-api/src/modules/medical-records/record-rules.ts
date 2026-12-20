@@ -11,6 +11,13 @@ export function isOrthoRecordType(type: MedicalRecordType): boolean {
   return type === "orthoFirst" || type === "orthoReturn";
 }
 
+/** 复诊 / 正畸复诊可挂到初诊治疗计划 */
+export function isReturnRecordType(
+  type: string,
+): type is "return" | "orthoReturn" {
+  return type === "return" || type === "orthoReturn";
+}
+
 export type ToothEntry = { teeth: string; text: string };
 
 /** 病历正文里的半角逗号统一成全角 */

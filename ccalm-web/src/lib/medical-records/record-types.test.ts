@@ -4,7 +4,9 @@ import {
   cleanPlanItems,
   cleanToothEntries,
   hasTreatment,
+  isReturnRecordType,
   isTreatmentRequired,
+  returnTypeForFirst,
   MEDICAL_RECORD_FIELDS,
   medicalRecordFieldLabel,
   planCourseStatus,
@@ -62,6 +64,13 @@ describe("record-types", () => {
     expect(isTreatmentRequired("orthoFirst")).toBe(false);
     expect(isTreatmentRequired("return")).toBe(true);
     expect(isTreatmentRequired("orthoReturn")).toBe(true);
+  });
+
+  it("正畸初诊的写复诊生成正畸复诊", () => {
+    expect(returnTypeForFirst("orthoFirst")).toBe("orthoReturn");
+    expect(returnTypeForFirst("first")).toBe("return");
+    expect(isReturnRecordType("orthoReturn")).toBe(true);
+    expect(isReturnRecordType("return")).toBe(true);
   });
 
   it("处置至少一条有内容", () => {

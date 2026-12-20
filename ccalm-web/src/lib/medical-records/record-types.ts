@@ -70,6 +70,20 @@ export function medicalRecordTypeLabel(type: MedicalRecordType): string {
   );
 }
 
+/** 复诊 / 正畸复诊可挂到初诊治疗计划 */
+export function isReturnRecordType(
+  type: MedicalRecordType,
+): type is "return" | "orthoReturn" {
+  return type === "return" || type === "orthoReturn";
+}
+
+/** 正畸初诊的写复诊生成正畸复诊，其余初诊生成复诊 */
+export function returnTypeForFirst(
+  type: MedicalRecordType,
+): "return" | "orthoReturn" {
+  return type === "orthoFirst" ? "orthoReturn" : "return";
+}
+
 export const MEDICAL_RECORD_FIELD_LABELS: Record<MedicalRecordField, string> = {
   chiefComplaint: "主诉",
   presentIllness: "现病史",
