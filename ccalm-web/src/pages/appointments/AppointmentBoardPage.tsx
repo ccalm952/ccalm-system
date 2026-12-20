@@ -137,7 +137,9 @@ export function AppointmentBoardPage() {
   const { me } = useAuth();
   const navigate = useNavigate();
   const [anchor, setAnchor] = React.useState(dayjs().format("YYYY-MM-DD"));
-  const [view, setView] = React.useState<"week" | "day">("week");
+  const [view, setView] = React.useState<"week" | "day">(() =>
+    window.innerWidth < 768 ? "day" : "week",
+  );
   const [dayDate, setDayDate] = React.useState(dayjs().format("YYYY-MM-DD"));
   const [board, setBoard] = React.useState<BoardResponse | null>(null);
   const [pending, setPending] = React.useState<PendingRow[]>([]);
