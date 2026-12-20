@@ -6,9 +6,11 @@ export type MedicalRecordType =
 
 export type ToothEntry = { teeth: string; text: string };
 
-/** 计划组内收费明细 */
+/** 计划组内收费明细；完成与复诊挂接按行 */
 export type PlanLine = {
   id?: number;
+  /** 未保存行的前端勾选键，不提交 */
+  clientKey?: string;
   feeItemId: number | null;
   name: string;
   /** 组牙位子集；空表示整组 */
@@ -18,9 +20,11 @@ export type PlanLine = {
   /** 折扣率（%），空表示 100 */
   discountPercent?: number | null;
   remark?: string;
+  followUpCount?: number;
+  doneDate?: string | null;
 };
 
-/** 治疗计划组（完成/复诊单元）；text 为明细名拼接，便于只读展示 */
+/** 治疗计划组；text 为明细名拼接，便于只读展示。doneDate 为组内各行都完成的日期 */
 export type PlanItem = {
   id?: number;
   teeth: string;
@@ -40,6 +44,29 @@ export function planCourseStatus(
   if (!items.length) return "none";
   if (items.every((i) => i.doneDate)) return "done";
   return planStoppedAt ? "stopped" : "pending";
+}
+
+/** 与后端 modules/medical-records/record-rules.ts 一致：治疗进度按计划明细行计数；各行按自己的完成日期计 */
+export function planLineProgress(
+  items: {
+    doneDate?: string | null;
+    lines: readonly { doneDate?: string | null }[];
+  }[],
+): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const item of items) {
+    if (!item.lines.length) {
+      total += 1;
+      if (item.doneDate) done += 1;
+      continue;
+    }
+    total += item.lines.length;
+    for (const line of item.lines) {
+      if (line.doneDate) done += 1;
+    }
+  }
+  return { done, total };
 }
 
 export type MedicalRecordTextField =
@@ -176,6 +203,39 @@ export function defaultPlanQuantity(teeth: string): number {
   return parseTeethStrict(teeth)?.length || 1;
 }
 
+/** 与后端 record-rules 一致：明细牙位须为组牙位子集（空明细牙位表示整组） */
+export function isTeethSubsetOfGroup(
+  lineTeeth: string,
+  groupTeeth: string,
+): boolean {
+  if (!lineTeeth) return true;
+  const group = new Set(
+    groupTeeth
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean),
+  );
+  return lineTeeth
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .every((t) => group.has(t));
+}
+
+/** 保存后服务端会留下的明细行，顺序与 planLineIndex 一致 */
+export function planLinesKeptOnSave(group: {
+  teeth: string;
+  lines: PlanLine[];
+}): PlanLine[] {
+  const teeth = group.teeth.trim();
+  return group.lines.filter((line) => {
+    const name = line.name.trim();
+    const feeItemId = line.feeItemId ?? null;
+    if (!name && feeItemId == null) return false;
+    return isTeethSubsetOfGroup(line.teeth.trim(), teeth);
+  });
+}
+
 export function planLineQuantity(line: PlanLine, groupTeeth: string): number {
   const teeth = line.teeth.trim() || groupTeeth;
   return line.quantity ?? defaultPlanQuantity(teeth);
@@ -287,6 +347,7 @@ export function cleanPlanItems(items: PlanItem[]): {
           const feeItemId = line.feeItemId ?? null;
           if (!name && feeItemId == null) return null;
           const lineTeeth = line.teeth.trim();
+          if (!isTeethSubsetOfGroup(lineTeeth, teeth)) return null;
           const unitPrice = line.unitPrice ?? null;
           const qtyTeeth = lineTeeth || teeth;
           const rawPercent = line.discountPercent;

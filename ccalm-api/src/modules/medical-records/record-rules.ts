@@ -258,16 +258,39 @@ export function planCourseStatus(
   return planStoppedAt ? "stopped" : "pending";
 }
 
-export type PlanLinkInput = { planItemId: number; completes: boolean };
+/** 与前端 lib/medical-records/record-types.ts 一致：治疗进度按计划明细行计数；各行按自己的完成日期计 */
+export function planLineProgress(
+  items: {
+    doneDate: string | null;
+    lines: readonly { doneDate?: string | null }[];
+  }[],
+): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const item of items) {
+    if (!item.lines.length) {
+      total += 1;
+      if (item.doneDate) done += 1;
+      continue;
+    }
+    total += item.lines.length;
+    for (const line of item.lines) {
+      if (line.doneDate) done += 1;
+    }
+  }
+  return { done, total };
+}
 
-/** 同一组重复出现时合并，任一勾了完成即完成 */
+export type PlanLinkInput = { planLineId: number; completes: boolean };
+
+/** 同一明细行重复出现时合并，任一勾了完成即完成 */
 export function normalizePlanLinks(links: PlanLinkInput[]): PlanLinkInput[] {
   const map = new Map<number, boolean>();
   for (const l of links) {
-    map.set(l.planItemId, (map.get(l.planItemId) ?? false) || l.completes);
+    map.set(l.planLineId, (map.get(l.planLineId) ?? false) || l.completes);
   }
-  return [...map].map(([planItemId, completes]) => ({
-    planItemId,
+  return [...map].map(([planLineId, completes]) => ({
+    planLineId,
     completes,
   }));
 }

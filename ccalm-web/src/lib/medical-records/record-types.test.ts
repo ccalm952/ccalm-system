@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cleanPlanItems,
+  planLinesKeptOnSave,
   cleanToothEntries,
   hasTreatment,
   isReturnRecordType,
@@ -11,6 +12,7 @@ import {
   medicalRecordFieldLabel,
   shouldInsertRelatedImages,
   planCourseStatus,
+  planLineProgress,
   discountPercentFromAmount,
   planItemAmount,
   planLineAmount,
@@ -40,6 +42,33 @@ describe("planCourseStatus", () => {
     expect(planCourseStatus([{ doneDate: null }], "2026-11-05")).toBe(
       "stopped",
     );
+  });
+});
+
+describe("planLineProgress", () => {
+  it("按明细行计数，一组多行也分开算", () => {
+    expect(
+      planLineProgress([{ doneDate: null, lines: [{}, {}, {}, {}] }]),
+    ).toEqual({ done: 0, total: 4 });
+  });
+
+  it("各行按自己的完成日期计数", () => {
+    expect(
+      planLineProgress([
+        {
+          doneDate: null,
+          lines: [{ doneDate: "2026-11-01" }, { doneDate: null }],
+        },
+        { doneDate: null, lines: [{ doneDate: null }] },
+      ]),
+    ).toEqual({ done: 1, total: 3 });
+  });
+
+  it("没有明细时仍按组计 1", () => {
+    expect(planLineProgress([{ doneDate: null, lines: [] }])).toEqual({
+      done: 0,
+      total: 1,
+    });
   });
 });
 
@@ -138,6 +167,41 @@ describe("record-types", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("保存时丢掉组外牙位明细，勾选下标按留下的行计算", () => {
+    const group = {
+      teeth: "17",
+      text: "",
+      lines: [
+        {
+          clientKey: "keep-a",
+          feeItemId: 1,
+          name: "拔除",
+          teeth: "",
+        },
+        {
+          clientKey: "drop",
+          feeItemId: 2,
+          name: "充填",
+          teeth: "18",
+        },
+        {
+          clientKey: "keep-b",
+          feeItemId: 3,
+          name: "根管",
+          teeth: "17",
+        },
+      ],
+    };
+    expect(planLinesKeptOnSave(group).map((line) => line.clientKey)).toEqual([
+      "keep-a",
+      "keep-b",
+    ]);
+    expect(cleanPlanItems([group])[0].lines.map((line) => line.name)).toEqual([
+      "拔除",
+      "根管",
     ]);
   });
 

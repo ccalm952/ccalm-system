@@ -343,13 +343,15 @@ export class ChargesService {
       where: { visitId, type: { in: ["return", "orthoReturn"] } },
       include: {
         planLinks: {
-          include: { planItem: { select: { recordId: true } } },
-          orderBy: { planItem: { sort: "asc" } },
+          include: {
+            planLine: { select: { planItem: { select: { recordId: true } } } },
+          },
+          orderBy: { planLine: { sort: "asc" } },
         },
       },
       orderBy: { id: "asc" },
     });
-    const recordId = follow?.planLinks[0]?.planItem.recordId;
+    const recordId = follow?.planLinks[0]?.planLine.planItem.recordId;
     if (!recordId) return null;
     return this.prisma.medicalRecord.findUnique({
       where: { id: recordId },

@@ -9,6 +9,7 @@ import {
   planCourseStatus,
   planGroupLabel,
   planItemDoneDate,
+  planLineProgress,
 } from "../medical-records/record-rules";
 import {
   daysSinceVisit,
@@ -75,18 +76,34 @@ export class WorkbenchService {
         where: {
           type: "first",
           planStoppedAt: null,
-          planItems: { some: { followUps: { none: { completes: true } } } },
+          planItems: {
+            some: {
+              OR: [
+                { lines: { none: {} } },
+                {
+                  lines: {
+                    some: { followUps: { none: { completes: true } } },
+                  },
+                },
+              ],
+            },
+          },
         },
         include: {
           patient: true,
           planItems: {
             orderBy: { sort: "asc" },
             include: {
-              lines: { orderBy: { sort: "asc" }, select: { name: true } },
-              followUps: {
+              lines: {
+                orderBy: { sort: "asc" },
                 select: {
-                  completes: true,
-                  record: { select: { visitDate: true } },
+                  name: true,
+                  followUps: {
+                    select: {
+                      completes: true,
+                      record: { select: { visitDate: true } },
+                    },
+                  },
                 },
               },
             },
@@ -149,35 +166,50 @@ export class WorkbenchService {
 
     const pendingCourses = openCourses
       .map((r) => {
-        const items = r.planItems.map((i) => ({
-          teeth: i.teeth,
-          text: planGroupLabel(i.lines),
-          doneDate: planItemDoneDate(
-            i.followUps.map((f) => ({
-              visitDate: f.record.visitDate,
-              completes: f.completes,
-            })),
-          ),
-        }));
+        const items = r.planItems.map((i) => {
+          const lines = i.lines.map((line) => ({
+            name: line.name,
+            doneDate: planItemDoneDate(
+              line.followUps.map((f) => ({
+                visitDate: f.record.visitDate,
+                completes: f.completes,
+              })),
+            ),
+          }));
+          const doneDates = lines
+            .map((line) => line.doneDate)
+            .filter((d): d is string => d != null)
+            .sort();
+          return {
+            teeth: i.teeth,
+            text: planGroupLabel(i.lines),
+            lines,
+            doneDate:
+              lines.length > 0 && doneDates.length === lines.length
+                ? doneDates[doneDates.length - 1]
+                : null,
+          };
+        });
+        const progress = planLineProgress(items);
         const lastVisitDate = courseLastVisitDate(
           r.visitDate,
           latestVisitByPatient.get(r.patientId),
         );
-        return { r, items, lastVisitDate };
+        return { r, items, lastVisitDate, progress };
       })
       .filter(
         ({ r, items }) =>
           planCourseStatus(items, r.planStoppedAt) === "pending",
       )
-      .map(({ r, items, lastVisitDate }) => ({
+      .map(({ r, items, lastVisitDate, progress }) => ({
         recordId: r.id,
         patientId: r.patientId,
         name: r.patient.name,
         phone: r.patient.phone,
         chartNo: r.patient.chartNo,
         firstVisitDate: r.visitDate,
-        doneCount: items.filter((i) => i.doneDate).length,
-        totalCount: items.length,
+        doneCount: progress.done,
+        totalCount: progress.total,
         pendingItems: items
           .filter((i) => !i.doneDate)
           .map((i) => ({ teeth: i.teeth, text: i.text })),

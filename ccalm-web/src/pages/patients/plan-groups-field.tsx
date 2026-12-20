@@ -34,14 +34,10 @@ export const PlanGroupsField = React.forwardRef<
   {
     value: PlanItem[];
     onValueChange: (next: PlanItem[]) => void;
-    /** 初诊「本次处理 / 本行已完成」等，按组 index */
-    renderGroupExtra?: (
-      group: PlanItem,
-      index: number,
-      update: (patch: Partial<PlanItem>) => void,
-    ) => React.ReactNode;
+    /** 初诊「本次处理 / 本行已完成」等，按明细行 */
+    renderLineExtra?: (line: PlanLine, lineIndex: number) => React.ReactNode;
   }
->(function PlanGroupsField({ value, onValueChange, renderGroupExtra }, ref) {
+>(function PlanGroupsField({ value, onValueChange, renderLineExtra }, ref) {
   /** 当前组内选中的明细行；有选中时左侧点收费项目会替换该行，否则追加 */
   const [activeLineIndex, setActiveLineIndex] = React.useState<number | null>(
     null,
@@ -106,6 +102,7 @@ export const PlanGroupsField = React.forwardRef<
                 unitPrice: fee.price,
                 discountPercent: null,
                 remark: line.remark ?? "",
+                clientKey: line.clientKey ?? crypto.randomUUID(),
               },
         ),
       });
@@ -117,6 +114,7 @@ export const PlanGroupsField = React.forwardRef<
       lines: [
         ...group.lines,
         {
+          clientKey: crypto.randomUUID(),
           feeItemId: fee.id,
           name: fee.name,
           teeth: "",
@@ -179,7 +177,7 @@ export const PlanGroupsField = React.forwardRef<
                   const lineSelected = activeLineIndex === lineIndex;
                   return (
                     <TableRow
-                      key={line.id ?? `line-${lineIndex}`}
+                      key={line.id ?? line.clientKey ?? `line-${lineIndex}`}
                       onClick={() =>
                         setActiveLineIndex(lineSelected ? null : lineIndex)
                       }
@@ -235,6 +233,14 @@ export const PlanGroupsField = React.forwardRef<
                           >
                             <X className="size-4" />
                           </Button>
+                          {renderLineExtra ? (
+                            <div
+                              className="flex items-center"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {renderLineExtra(line, lineIndex)}
+                            </div>
+                          ) : null}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -258,7 +264,6 @@ export const PlanGroupsField = React.forwardRef<
             已选中明细行：再点左侧收费项目将替换本行（牙位与数量保留）
           </p>
         ) : null}
-        {renderGroupExtra?.(group, 0, updateGroup)}
       </div>
       <Button
         type="button"

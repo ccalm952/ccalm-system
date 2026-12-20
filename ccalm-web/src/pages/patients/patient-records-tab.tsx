@@ -28,6 +28,7 @@ import {
   returnTypeForFirst,
   planCourseStatus,
   planItemAmount,
+  planLineProgress,
   type PlanItem,
   type ToothEntry,
   shouldInsertRelatedImages,
@@ -233,12 +234,15 @@ function PlanFollowUps({
     return {
       record: r,
       treatment: matched.length || !r.treatment.length ? matched : r.treatment,
+      completedCount: r.planLinks.filter(
+        (l) => l.planItemId === planItemId && l.completes,
+      ).length,
     };
   });
   if (!rows.length) return null;
   return (
     <div className="flex flex-col divide-y rounded-lg bg-muted/50 px-4">
-      {rows.map(({ record: r, treatment }) => (
+      {rows.map(({ record: r, treatment, completedCount }) => (
         <div
           key={r.id}
           className="grid grid-cols-[6rem_1fr_auto_auto_auto] items-center gap-4 py-3"
@@ -283,11 +287,9 @@ function PlanFollowUps({
               </div>
             ) : null}
           </div>
-          {r.planLinks.some(
-            (l) => l.planItemId === planItemId && l.completes,
-          ) ? (
+          {completedCount ? (
             <Badge variant="secondary" className="h-auto text-sm">
-              本行完成
+              完成 {completedCount} 行
             </Badge>
           ) : (
             <span />
@@ -453,8 +455,8 @@ function planProgress(record: MedicalRecord): string | null {
   const status = recordCourseStatus(record);
   if (status === "none") return null;
   if (status === "done") return "治疗完成";
-  const done = record.treatmentPlan.filter((i) => i.doneDate).length;
-  const progress = `治疗进度 ${done}/${record.treatmentPlan.length}`;
+  const { done, total } = planLineProgress(record.treatmentPlan);
+  const progress = `治疗进度 ${done}/${total}`;
   return status === "stopped"
     ? `治疗终止 ${record.planStoppedAt} / ${progress}`
     : progress;
@@ -546,7 +548,7 @@ export function PatientRecordsTab({
     if (isFirstType(r)) continue;
     for (const l of r.planLinks) {
       const list = followUps.get(l.planItemId) ?? [];
-      list.push(r);
+      if (!list.some((item) => item.id === r.id)) list.push(r);
       followUps.set(l.planItemId, list);
     }
   }

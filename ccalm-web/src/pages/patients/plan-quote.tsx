@@ -133,7 +133,13 @@ export function PlanLineQuoteInputs({
   );
 }
 
-export function PlanQuoteView({ item }: { item: PlanItem }) {
+export function PlanQuoteView({
+  item,
+  renderLineExtra,
+}: {
+  item: PlanItem;
+  renderLineExtra?: (line: PlanLine, index: number) => React.ReactNode;
+}) {
   if (!item.lines.length) return null;
   return (
     <div className="flex flex-col gap-1 text-muted-foreground">
@@ -178,6 +184,10 @@ export function PlanQuoteView({ item }: { item: PlanItem }) {
             {line.remark?.trim() ? (
               <span className="text-foreground">{line.remark.trim()}</span>
             ) : null}
+            {line.doneDate && !renderLineExtra ? (
+              <span className="text-foreground">已完成 {line.doneDate}</span>
+            ) : null}
+            {renderLineExtra?.(line, i)}
           </span>
         );
       })}
