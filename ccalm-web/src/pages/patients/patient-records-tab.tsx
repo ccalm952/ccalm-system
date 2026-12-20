@@ -498,6 +498,12 @@ export function PatientRecordsTab({
   );
   const [courseBusyId, setCourseBusyId] = React.useState<number | null>(null);
   const [syncing, setSyncing] = React.useState<MedicalRecord | null>(null);
+  const heldDeleting = React.useRef(deleting);
+  if (deleting) heldDeleting.current = deleting;
+  const shownDeleting = deleting ?? heldDeleting.current;
+  const heldStopping = React.useRef(stopping);
+  if (stopping) heldStopping.current = stopping;
+  const shownStopping = stopping ?? heldStopping.current;
 
   const isEditing = editing != null;
   React.useEffect(() => {
@@ -985,8 +991,9 @@ export function PatientRecordsTab({
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除 {deleting?.visitDate} 的
-              {deleting ? medicalRecordTypeLabel(deleting.type) : ""}吗？
+              确定删除 {shownDeleting?.visitDate} 的
+              {shownDeleting ? medicalRecordTypeLabel(shownDeleting.type) : ""}
+              吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1008,7 +1015,7 @@ export function PatientRecordsTab({
           <AlertDialogHeader>
             <AlertDialogTitle>终止治疗</AlertDialogTitle>
             <AlertDialogDescription>
-              确定终止 {stopping?.visitDate}{" "}
+              确定终止 {shownStopping?.visitDate}{" "}
               初诊的治疗吗？终止后不再出现在工作台待完成治疗中，可随时恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>

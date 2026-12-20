@@ -76,7 +76,7 @@ export function EkqyImportDialog({
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
-    if (!open) {
+    if (open) {
       setFileName("");
       setRaw(null);
       setChartNo("");

@@ -229,6 +229,9 @@ function PeoplePanel({
     null,
   );
   const [deleting, setDeleting] = React.useState(false);
+  const heldPendingDelete = React.useRef(pendingDelete);
+  if (pendingDelete) heldPendingDelete.current = pendingDelete;
+  const shownPendingDelete = pendingDelete ?? heldPendingDelete.current;
 
   async function save() {
     if (!draft) return;
@@ -403,8 +406,8 @@ function PeoplePanel({
             </AlertDialogMedia>
             <AlertDialogTitle>删除人员？</AlertDialogTitle>
             <AlertDialogDescription>
-              {pendingDelete
-                ? `此操作无法撤销，将永久删除「${pendingDelete.displayName}」及其登录数据。`
+              {shownPendingDelete
+                ? `此操作无法撤销，将永久删除「${shownPendingDelete.displayName}」及其登录数据。`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

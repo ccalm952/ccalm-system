@@ -58,6 +58,9 @@ export function CompleteFollowUpDialog({
 }) {
   const [form, setForm] = React.useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = React.useState(false);
+  const heldFollowUp = React.useRef(followUp);
+  if (followUp) heldFollowUp.current = followUp;
+  const shownFollowUp = followUp ?? heldFollowUp.current;
 
   React.useEffect(() => {
     if (open) setForm(EMPTY_FORM);
@@ -88,10 +91,10 @@ export function CompleteFollowUpDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>执行随访</DialogTitle>
-          {followUp ? (
+          {shownFollowUp ? (
             <DialogDescription>
-              {followUp.name} · {followUpTypeLabel(followUp.type)} · 计划{" "}
-              {followUp.planDate}
+              {shownFollowUp.name} · {followUpTypeLabel(shownFollowUp.type)} ·
+              计划 {shownFollowUp.planDate}
             </DialogDescription>
           ) : null}
         </DialogHeader>
