@@ -1,17 +1,35 @@
 import * as React from "react";
 import dayjs from "dayjs";
 import { ChevronLeft } from "lucide-react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { toast } from "sonner";
 
 import { cn } from "cn";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { ROUTES } from "@/config/routes";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
-import { rememberRecentPatient } from "@/lib/patients/recent-patients";
+import {
+  forgetRecentPatient,
+  rememberRecentPatient,
+} from "@/lib/patients/recent-patients";
 import { usePatientTags } from "@/lib/patients/tags";
 import { PatientChargesTab } from "./patient-charges-tab";
 import type { PatientDetail, PatientTab } from "./patient-detail-types";
@@ -44,6 +62,7 @@ function patientAge(patient: PatientDetail): number | null {
 
 export function PatientDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const patientId = Number(id);
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
@@ -52,6 +71,7 @@ export function PatientDetailPage() {
   const [patient, setPatient] = React.useState<PatientDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [editingRecord, setEditingRecord] = React.useState(false);
   const tags = usePatientTags();
   const load = React.useCallback(async () => {
@@ -78,6 +98,19 @@ export function PatientDetailPage() {
     if (next !== "info") params.set("tab", next);
     if (recordId != null) params.set("record", String(recordId));
     setSearchParams(params);
+  }
+
+  async function confirmDelete() {
+    if (!patient) return;
+    try {
+      await api("DELETE", `/patients/${patient.id}`);
+      forgetRecentPatient(patient.id);
+      toast.success("已删除");
+      setDeleteOpen(false);
+      navigate(ROUTES.patients.root);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
   }
 
   const age = patient ? patientAge(patient) : null;
@@ -127,13 +160,22 @@ export function PatientDetailPage() {
                     <PatientTagBadge key={tag} name={tag} tags={tags} />
                   ))}
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDialogOpen(true)}
-                >
-                  编辑
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDialogOpen(true)}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDeleteOpen(true)}
+                  >
+                    删除患者
+                  </Button>
+                </div>
               </CardContent>
             </Card>
 
@@ -180,6 +222,24 @@ export function PatientDetailPage() {
               initial={patient}
               onSaved={load}
             />
+
+            <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>删除患者</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    确定删除 {patient.name}{" "}
+                    吗？其收费、病历、就诊记录会一并删除。
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>取消</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void confirmDelete()}>
+                    确定
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         ) : null}
       </div>
