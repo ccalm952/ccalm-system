@@ -23,6 +23,7 @@ import { cn } from "cn";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
 import type { FeeCategory } from "@/lib/fee-catalog/types";
+import type { PatientImage } from "@/lib/patient-images/categories";
 import {
   cleanPlanItems,
   cleanToothEntries,
@@ -38,12 +39,14 @@ import {
   type MedicalRecordType,
   type PlanItem,
   type ToothEntry,
+  shouldInsertRelatedImages,
 } from "@/lib/medical-records/record-types";
 import { formatStaffNames } from "@/lib/staff-names";
 import { useAuth } from "@/lib/use-auth";
 import { pickPendingVisitId } from "@/lib/visits/pending-visit";
 import { visitKindLabel, visitTimeRange } from "@/lib/visits/visit-options";
 import { FeeCatalogPanel } from "./fee-catalog-panel";
+import { MedicalRecordRelatedImagesField } from "./medical-record-related-images";
 import type { MedicalRecord, PatientVisit } from "./patient-detail-types";
 import { PhraseTextarea } from "./phrase-textarea";
 import {
@@ -79,6 +82,7 @@ type FormState = Record<MedicalRecordTextField, string> &
       planItemIndex?: number;
       completes: boolean;
     }[];
+    images: PatientImage[];
   };
 
 /** 复诊所属初诊的治疗计划；startItemId 为从哪一行点进来写复诊，doctor 为初诊医生 */
@@ -144,6 +148,7 @@ function toForm(
       : plan?.startItemId != null
         ? [{ planItemId: plan.startItemId, completes: false }]
         : [],
+    images: record?.images ?? [],
   };
 }
 
@@ -214,6 +219,20 @@ export function MedicalRecordEditor({
       label: `${v.visitDate} ${visitTimeRange(v.startTime, v.endTime)} ${visitKindLabel(v.kind)}`,
     })),
   ];
+  const relatedVisitId =
+    form.visitLink === NEW_VISIT ? null : Number(form.visitLink);
+  const relatedImagesField = (
+    <Field>
+      <FieldLabel>相关影像</FieldLabel>
+      <MedicalRecordRelatedImagesField
+        patientId={patientId}
+        visits={visits}
+        visitId={relatedVisitId}
+        images={form.images}
+        onValueChange={(images) => set("images", images)}
+      />
+    </Field>
+  );
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -316,6 +335,7 @@ export function MedicalRecordEditor({
         planLinks: planLinks.length ? planLinks : undefined,
         labImpressions: labImpressions.length ? labImpressions : undefined,
         labSeatings: labSeatings.length ? labSeatings : undefined,
+        imageIds: form.images.map((image) => image.id),
       };
       if (record) {
         await api("PUT", `/medical-records/${record.id}`, body);
@@ -519,109 +539,118 @@ export function MedicalRecordEditor({
               </Field>
             ) : null}
 
+            {shouldInsertRelatedImages(form.type, null)
+              ? relatedImagesField
+              : null}
+
             {MEDICAL_RECORD_FIELDS[form.type].map((field) => (
-              <Field key={field}>
-                <FieldLabel>
-                  {medicalRecordFieldLabel(field)}
-                  {field === "treatment" && isTreatmentRequired(form.type) ? (
-                    <span className="text-destructive">*</span>
-                  ) : null}
-                </FieldLabel>
-                {field === "treatmentPlan" ? (
-                  <PlanGroupsField
-                    ref={planGroupsRef}
-                    value={form.treatmentPlan}
-                    onValueChange={(v) => set("treatmentPlan", v)}
-                    renderGroupExtra={
-                      form.type === "first" || form.type === "orthoFirst"
-                        ? (item, index) => (
-                            <div className="flex items-center gap-4 text-sm">
+              <React.Fragment key={field}>
+                <Field>
+                  <FieldLabel>
+                    {medicalRecordFieldLabel(field)}
+                    {field === "treatment" && isTreatmentRequired(form.type) ? (
+                      <span className="text-destructive">*</span>
+                    ) : null}
+                  </FieldLabel>
+                  {field === "treatmentPlan" ? (
+                    <PlanGroupsField
+                      ref={planGroupsRef}
+                      value={form.treatmentPlan}
+                      onValueChange={(v) => set("treatmentPlan", v)}
+                      renderGroupExtra={
+                        form.type === "first" || form.type === "orthoFirst"
+                          ? (item, index) => (
+                              <div className="flex items-center gap-4 text-sm">
+                                <label className="flex items-center gap-2">
+                                  <Checkbox
+                                    checked={linkFor(item, index) != null}
+                                    onCheckedChange={(checked) =>
+                                      setRowLink(
+                                        item,
+                                        index,
+                                        checked === true,
+                                        false,
+                                      )
+                                    }
+                                  />
+                                  本次处理
+                                </label>
+                                <label className="flex items-center gap-2">
+                                  <Checkbox
+                                    checked={
+                                      linkFor(item, index)?.completes ?? false
+                                    }
+                                    onCheckedChange={(checked) =>
+                                      setRowLink(
+                                        item,
+                                        index,
+                                        true,
+                                        checked === true,
+                                      )
+                                    }
+                                  />
+                                  本行已完成
+                                </label>
+                              </div>
+                            )
+                          : undefined
+                      }
+                    />
+                  ) : isEntryField(field) ? (
+                    field === "treatment" ? (
+                      <ToothEntriesField<TreatmentLabEntry>
+                        value={form.treatment}
+                        onValueChange={(v) => set("treatment", v)}
+                        phraseField={field}
+                        renderDetail={(entry, update) => (
+                          <>
+                            <RootCanalField
+                              teeth={entry.teeth}
+                              text={entry.text}
+                              onChange={(next) => update({ text: next })}
+                            />
+                            <div className="flex flex-wrap items-center gap-4 text-sm">
                               <label className="flex items-center gap-2">
                                 <Checkbox
-                                  checked={linkFor(item, index) != null}
+                                  checked={entry.labImpress ?? false}
                                   onCheckedChange={(checked) =>
-                                    setRowLink(
-                                      item,
-                                      index,
-                                      checked === true,
-                                      false,
-                                    )
+                                    update({ labImpress: checked === true })
                                   }
                                 />
-                                本次处理
+                                本次取模
                               </label>
                               <label className="flex items-center gap-2">
                                 <Checkbox
-                                  checked={
-                                    linkFor(item, index)?.completes ?? false
-                                  }
+                                  checked={entry.labSeated ?? false}
                                   onCheckedChange={(checked) =>
-                                    setRowLink(
-                                      item,
-                                      index,
-                                      true,
-                                      checked === true,
-                                    )
+                                    update({ labSeated: checked === true })
                                   }
                                 />
-                                本行已完成
+                                已戴入
                               </label>
                             </div>
-                          )
-                        : undefined
-                    }
-                  />
-                ) : isEntryField(field) ? (
-                  field === "treatment" ? (
-                    <ToothEntriesField<TreatmentLabEntry>
-                      value={form.treatment}
-                      onValueChange={(v) => set("treatment", v)}
-                      phraseField={field}
-                      renderDetail={(entry, update) => (
-                        <>
-                          <RootCanalField
-                            teeth={entry.teeth}
-                            text={entry.text}
-                            onChange={(next) => update({ text: next })}
-                          />
-                          <div className="flex flex-wrap items-center gap-4 text-sm">
-                            <label className="flex items-center gap-2">
-                              <Checkbox
-                                checked={entry.labImpress ?? false}
-                                onCheckedChange={(checked) =>
-                                  update({ labImpress: checked === true })
-                                }
-                              />
-                              本次取模
-                            </label>
-                            <label className="flex items-center gap-2">
-                              <Checkbox
-                                checked={entry.labSeated ?? false}
-                                onCheckedChange={(checked) =>
-                                  update({ labSeated: checked === true })
-                                }
-                              />
-                              已戴入
-                            </label>
-                          </div>
-                        </>
-                      )}
-                    />
+                          </>
+                        )}
+                      />
+                    ) : (
+                      <ToothEntriesField
+                        value={form[field]}
+                        onValueChange={(v) => set(field, v)}
+                        phraseField={field}
+                      />
+                    )
                   ) : (
-                    <ToothEntriesField
+                    <PhraseTextarea
+                      field={field}
                       value={form[field]}
-                      onValueChange={(v) => set(field, v)}
-                      phraseField={field}
+                      onChange={(next) => set(field, next)}
                     />
-                  )
-                ) : (
-                  <PhraseTextarea
-                    field={field}
-                    value={form[field]}
-                    onChange={(next) => set(field, next)}
-                  />
-                )}
-              </Field>
+                  )}
+                </Field>
+                {shouldInsertRelatedImages(form.type, field)
+                  ? relatedImagesField
+                  : null}
+              </React.Fragment>
             ))}
           </CardContent>
         </ScrollArea>

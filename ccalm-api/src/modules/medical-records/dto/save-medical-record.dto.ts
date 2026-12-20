@@ -227,4 +227,11 @@ export class SaveMedicalRecordDto {
   @ValidateNested({ each: true })
   @Type(() => LabSeatingDto)
   labSeatings?: LabSeatingDto[];
+
+  /** 病历相关影像，按提交顺序保存 */
+  @IsOptional()
+  @IsArray()
+  @Type(() => Number)
+  @IsInt({ each: true })
+  imageIds?: number[];
 }

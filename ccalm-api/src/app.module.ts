@@ -17,6 +17,7 @@ import { ImplantModule } from "./modules/implant/implant.module";
 import { LabCasesModule } from "./modules/lab-cases/lab-cases.module";
 import { MedicalRecordsModule } from "./modules/medical-records/medical-records.module";
 import { OrthodonticsModule } from "./modules/orthodontics/orthodontics.module";
+import { PatientImagesModule } from "./modules/patient-images/patient-images.module";
 import { PatientsModule } from "./modules/patients/patients.module";
 import { ReportsModule } from "./modules/reports/reports.module";
 import { SalaryModule } from "./modules/salary/salary.module";
@@ -40,6 +41,7 @@ import { WorkbenchModule } from "./modules/workbench/workbench.module";
     LabCasesModule,
     MedicalRecordsModule,
     OrthodonticsModule,
+    PatientImagesModule,
     PatientsModule,
     ReportsModule,
     SalaryModule,

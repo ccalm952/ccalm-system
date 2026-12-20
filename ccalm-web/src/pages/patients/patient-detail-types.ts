@@ -6,6 +6,7 @@ import type {
 } from "@/lib/medical-records/record-types";
 import type { OrthodonticsCategory } from "@/lib/orthodontics/categories";
 import type { VisitKind, VisitStatus } from "@/lib/visits/visit-options";
+import type { PatientImage } from "@/lib/patient-images/categories";
 import type { PatientFormValue } from "./patient-form-dialog";
 
 export type PatientDetail = PatientFormValue & {
@@ -88,6 +89,7 @@ export type MedicalRecord = {
   remark: string;
   planStoppedAt: string | null;
   planLinks: PlanLink[];
+  images: PatientImage[];
   updatedAt: string;
 };
 
@@ -137,4 +139,5 @@ export type CourseChargeResult = {
   unquotedCount: number;
 };
 
-export type PatientTab = "info" | "visits" | "records" | "followUp" | "charges";
+export type PatientTab =
+  "info" | "visits" | "records" | "images" | "followUp" | "charges";

@@ -30,6 +30,7 @@ import {
   planItemAmount,
   type PlanItem,
   type ToothEntry,
+  shouldInsertRelatedImages,
 } from "@/lib/medical-records/record-types";
 import { MedicalRecordEditor, type ReturnPlan } from "./medical-record-editor";
 import { ChargePaymentDialog } from "./charge-payment-dialog";
@@ -43,6 +44,7 @@ import type {
 } from "./patient-detail-types";
 import { formatStaffNames } from "@/lib/staff-names";
 import { printInitialMedicalRecord } from "./print-initial-medical-record";
+import { MedicalRecordRelatedImagesView } from "./medical-record-related-images";
 import { PlanQuoteView } from "./plan-quote";
 import { ToothEntriesView } from "./tooth-entries-field";
 
@@ -208,17 +210,21 @@ function PlanFollowUps({
   planItems,
   records,
   expanded,
+  visits,
   chargeByVisit,
   onEdit,
   onDelete,
+  onImagesChanged,
 }: {
   planItemId: number;
   planItems: PlanItem[];
   expanded: boolean;
+  visits: PatientVisit[];
   records: MedicalRecord[];
   chargeByVisit: Map<number, VisitCharge>;
   onEdit: (record: MedicalRecord) => void;
   onDelete: (record: MedicalRecord) => void;
+  onImagesChanged: () => void | Promise<void>;
 }) {
   // records 已是 planLinks 挂到本行的复诊；处置牙位打分只用于挑展示内容。
   // 对不上时仍展示整次复诊，避免「已复诊 N 次」点开是空的。
@@ -266,6 +272,16 @@ function PlanFollowUps({
                 {r.remark}
               </div>
             ) : null}
+            {expanded && r.images.length ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-muted-foreground">相关影像</span>
+                <MedicalRecordRelatedImagesView
+                  images={r.images}
+                  visits={visits}
+                  onChanged={onImagesChanged}
+                />
+              </div>
+            ) : null}
           </div>
           {r.planLinks.some(
             (l) => l.planItemId === planItemId && l.completes,
@@ -304,21 +320,25 @@ function RecordBody({
   expanded,
   openItems,
   followUps,
+  visits,
   chargeByVisit,
   onWriteReturn,
   onToggleItem,
   onEditRecord,
   onDeleteRecord,
+  onImagesChanged,
 }: {
   record: MedicalRecord;
   expanded: boolean;
   openItems: Set<number>;
   followUps: Map<number, MedicalRecord[]>;
+  visits: PatientVisit[];
   chargeByVisit: Map<number, VisitCharge>;
   onWriteReturn: (planItemId: number) => void;
   onToggleItem: (planItemId: number) => void;
   onEditRecord: (record: MedicalRecord) => void;
   onDeleteRecord: (record: MedicalRecord) => void;
+  onImagesChanged: () => void | Promise<void>;
 }) {
   const firstType = record.type === "first" || record.type === "orthoFirst";
   const fields: MedicalRecordField[] = expanded
@@ -327,6 +347,23 @@ function RecordBody({
       ? ["treatmentPlan", "treatment", "advice", "remark"]
       : ["treatment", "advice", "remark"];
   const rows: { key: string; label: string; content: React.ReactNode }[] = [];
+  const relatedRow =
+    expanded && record.images.length
+      ? {
+          key: "relatedImages",
+          label: "相关影像",
+          content: (
+            <MedicalRecordRelatedImagesView
+              images={record.images}
+              visits={visits}
+              onChanged={onImagesChanged}
+            />
+          ),
+        }
+      : null;
+  if (relatedRow && shouldInsertRelatedImages(record.type, null)) {
+    rows.push(relatedRow);
+  }
   for (const field of fields) {
     let content: React.ReactNode = null;
     if (field === "treatmentPlan" && firstType) {
@@ -362,9 +399,11 @@ function RecordBody({
                   planItems={record.treatmentPlan}
                   records={list}
                   expanded={expanded}
+                  visits={visits}
                   chargeByVisit={chargeByVisit}
                   onEdit={onEditRecord}
                   onDelete={onDeleteRecord}
+                  onImagesChanged={onImagesChanged}
                 />
               ) : null;
             }}
@@ -384,6 +423,9 @@ function RecordBody({
         label: medicalRecordFieldLabel(field),
         content,
       });
+    }
+    if (relatedRow && shouldInsertRelatedImages(record.type, field)) {
+      rows.push(relatedRow);
     }
   }
   return (
@@ -900,7 +942,9 @@ export function PatientRecordsTab({
                       expanded={isOpen}
                       openItems={openPlanItems}
                       followUps={followUps}
+                      visits={visits}
                       chargeByVisit={chargeByVisit}
+                      onImagesChanged={load}
                       onToggleItem={togglePlanItem}
                       onWriteReturn={(startItemId) =>
                         setEditing({

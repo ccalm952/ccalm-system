@@ -138,6 +138,18 @@ export function medicalRecordFieldLabel(field: MedicalRecordField): string {
   return MEDICAL_RECORD_FIELD_LABELS[field];
 }
 
+/** 相关影像插在检查之后；复诊无检查字段时放在最前 */
+export function shouldInsertRelatedImages(
+  type: MedicalRecordType,
+  afterField: MedicalRecordField | null,
+): boolean {
+  if (type === "first" || type === "orthoFirst") {
+    return afterField === "auxiliaryExam";
+  }
+  if (type === "orthoReturn") return afterField === "oralExam";
+  return afterField == null;
+}
+
 export function isEntryField(
   field: MedicalRecordField,
 ): field is MedicalRecordEntryField {
