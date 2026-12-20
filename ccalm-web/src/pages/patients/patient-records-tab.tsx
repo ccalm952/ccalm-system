@@ -25,6 +25,7 @@ import {
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordField,
   medicalRecordTypeLabel,
+  returnTypeForFirst,
   planCourseStatus,
   planItemAmount,
   type PlanItem,
@@ -259,7 +260,7 @@ function PlanFollowUps({
                 {r.advice}
               </div>
             ) : null}
-            {expanded && r.remark ? (
+            {r.remark ? (
               <div className="whitespace-pre-wrap">
                 <span className="text-muted-foreground">备注：</span>
                 {r.remark}
@@ -301,46 +302,30 @@ function PlanFollowUps({
 function RecordBody({
   record,
   expanded,
+  openItems,
   followUps,
   chargeByVisit,
   onWriteReturn,
+  onToggleItem,
   onEditRecord,
   onDeleteRecord,
 }: {
   record: MedicalRecord;
   expanded: boolean;
+  openItems: Set<number>;
   followUps: Map<number, MedicalRecord[]>;
   chargeByVisit: Map<number, VisitCharge>;
   onWriteReturn: (planItemId: number) => void;
+  onToggleItem: (planItemId: number) => void;
   onEditRecord: (record: MedicalRecord) => void;
   onDeleteRecord: (record: MedicalRecord) => void;
 }) {
-  const followUpItemIds = () =>
-    record.treatmentPlan
-      .map((i) => i.id)
-      .filter((id): id is number => id != null && followUps.has(id));
-  const [openItems, setOpenItems] = React.useState<Set<number>>(
-    () => new Set(expanded ? followUpItemIds() : []),
-  );
-  const [prevExpanded, setPrevExpanded] = React.useState(expanded);
-  if (expanded !== prevExpanded) {
-    setPrevExpanded(expanded);
-    setOpenItems(new Set(expanded ? followUpItemIds() : []));
-  }
-  function toggleItem(id: number) {
-    setOpenItems((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
   const firstType = record.type === "first" || record.type === "orthoFirst";
   const fields: MedicalRecordField[] = expanded
     ? MEDICAL_RECORD_FIELDS[record.type]
     : firstType
-      ? ["treatmentPlan", "treatment", "advice"]
-      : ["treatment", "advice"];
+      ? ["treatmentPlan", "treatment", "advice", "remark"]
+      : ["treatment", "advice", "remark"];
   const rows: { key: string; label: string; content: React.ReactNode }[] = [];
   for (const field of fields) {
     let content: React.ReactNode = null;
@@ -360,7 +345,7 @@ function RecordBody({
                     (l) => l.planItemId === item.id,
                   )}
                   onWriteReturn={() => onWriteReturn(item.id as number)}
-                  onToggle={() => toggleItem(item.id as number)}
+                  onToggle={() => onToggleItem(item.id as number)}
                 />
               ) : null;
             }}
@@ -459,6 +444,9 @@ export function PatientRecordsTab({
   const [expanded, setExpanded] = React.useState<Set<number>>(
     () => new Set(focusRecordId != null ? [focusRecordId] : []),
   );
+  const [openPlanItems, setOpenPlanItems] = React.useState<Set<number>>(
+    () => new Set(),
+  );
   const [deleting, setDeleting] = React.useState<MedicalRecord | null>(null);
   const [stopping, setStopping] = React.useState<MedicalRecord | null>(null);
   const [coursePaying, setCoursePaying] = React.useState<ChargeOrder | null>(
@@ -504,14 +492,79 @@ export function PatientRecordsTab({
     setEditing({ record: null, plan: null, visitId: focusVisitId });
   }, [focusVisitId, visits]);
 
+  const isFirstType = (r: MedicalRecord) =>
+    r.type === "first" || r.type === "orthoFirst";
+  const followUps = new Map<number, MedicalRecord[]>();
+  for (const r of [...records].sort((a, b) =>
+    `${b.visitDate} ${b.visitTime}`.localeCompare(
+      `${a.visitDate} ${a.visitTime}`,
+    ),
+  )) {
+    // 初诊自己的计划行关联不算复诊记录
+    if (isFirstType(r)) continue;
+    for (const l of r.planLinks) {
+      const list = followUps.get(l.planItemId) ?? [];
+      list.push(r);
+      followUps.set(l.planItemId, list);
+    }
+  }
+
+  function followUpItemIds(record: MedicalRecord) {
+    return record.treatmentPlan
+      .map((i) => i.id)
+      .filter((id): id is number => id != null && followUps.has(id));
+  }
+
   function toggle(id: number) {
+    const opening = !expanded.has(id);
     setExpanded((prev) => {
+      const next = new Set(prev);
+      if (opening) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    const record = records.find((r) => r.id === id);
+    if (!record) return;
+    setOpenPlanItems((prev) => {
+      const next = new Set(prev);
+      for (const itemId of followUpItemIds(record)) {
+        if (opening) next.add(itemId);
+        else next.delete(itemId);
+      }
+      return next;
+    });
+  }
+
+  function togglePlanItem(id: number) {
+    setOpenPlanItems((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
   }
+
+  const focusFollowUpsOpened = React.useRef(false);
+  React.useEffect(() => {
+    if (focusFollowUpsOpened.current || focusRecordId == null || loading) {
+      return;
+    }
+    const rec = records.find((r) => r.id === focusRecordId);
+    if (!rec) return;
+    focusFollowUpsOpened.current = true;
+    const linked = new Set<number>();
+    for (const r of records) {
+      if (isFirstType(r)) continue;
+      for (const l of r.planLinks) linked.add(l.planItemId);
+    }
+    setOpenPlanItems(
+      new Set(
+        rec.treatmentPlan
+          .map((i) => i.id)
+          .filter((id): id is number => id != null && linked.has(id)),
+      ),
+    );
+  }, [focusRecordId, loading, records]);
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -595,8 +648,6 @@ export function PatientRecordsTab({
     );
   }
 
-  const isFirstType = (r: MedicalRecord) =>
-    r.type === "first" || r.type === "orthoFirst";
   const timeline = records.filter((r) => isFirstType(r) || !r.planLinks.length);
   const chargeByVisit = new Map<number, VisitCharge>();
   for (const o of charges) {
@@ -614,21 +665,6 @@ export function PatientRecordsTab({
   }
   const allExpanded =
     timeline.length > 0 && timeline.every((r) => expanded.has(r.id));
-
-  const followUps = new Map<number, MedicalRecord[]>();
-  for (const r of [...records].sort((a, b) =>
-    `${b.visitDate} ${b.visitTime}`.localeCompare(
-      `${a.visitDate} ${a.visitTime}`,
-    ),
-  )) {
-    // 初诊自己的计划行关联不算复诊记录
-    if (isFirstType(r)) continue;
-    for (const l of r.planLinks) {
-      const list = followUps.get(l.planItemId) ?? [];
-      list.push(r);
-      followUps.set(l.planItemId, list);
-    }
-  }
 
   function courseQuotedTotal(record: MedicalRecord): number {
     return sumMoney(
@@ -652,6 +688,7 @@ export function PatientRecordsTab({
             items: first.treatmentPlan,
             startItemId: null,
             doctor: first.doctor,
+            returnType: r.type === "orthoReturn" ? "orthoReturn" : "return",
           }
         : null,
     });
@@ -665,11 +702,19 @@ export function PatientRecordsTab({
             type="button"
             variant="outline"
             disabled={!timeline.length}
-            onClick={() =>
-              setExpanded(
-                allExpanded ? new Set() : new Set(timeline.map((r) => r.id)),
-              )
-            }
+            onClick={() => {
+              if (allExpanded) {
+                setExpanded(new Set());
+                setOpenPlanItems(new Set());
+                return;
+              }
+              setExpanded(new Set(timeline.map((r) => r.id)));
+              const ids = new Set<number>();
+              for (const r of timeline) {
+                for (const itemId of followUpItemIds(r)) ids.add(itemId);
+              }
+              setOpenPlanItems(ids);
+            }}
           >
             {allExpanded ? "全部收起" : "全部展开"}
           </Button>
@@ -853,8 +898,10 @@ export function PatientRecordsTab({
                     <RecordBody
                       record={record}
                       expanded={isOpen}
+                      openItems={openPlanItems}
                       followUps={followUps}
                       chargeByVisit={chargeByVisit}
+                      onToggleItem={togglePlanItem}
                       onWriteReturn={(startItemId) =>
                         setEditing({
                           record: null,
@@ -862,6 +909,7 @@ export function PatientRecordsTab({
                             items: record.treatmentPlan,
                             startItemId,
                             doctor: record.doctor,
+                            returnType: returnTypeForFirst(record.type),
                           },
                         })
                       }

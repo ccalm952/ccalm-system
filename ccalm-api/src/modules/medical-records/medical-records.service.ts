@@ -19,6 +19,7 @@ import {
   hasTreatment,
   isTreatmentRequired,
   isOrthoRecordType,
+  isReturnRecordType,
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordType,
   normalizePlanItems,
@@ -254,13 +255,13 @@ export class MedicalRecordsService {
     });
   }
 
-  /** 复诊病历必须关联同一份初诊的治疗计划行；旧的未关联复诊可继续编辑 */
+  /** 复诊 / 正畸复诊必须关联同一份初诊的治疗计划行；历史未挂钩的正畸复诊合并前仍可保存 */
   private async resolvePlanLinks(
     tx: Prisma.TransactionClient,
     dto: SaveMedicalRecordDto,
     existing: MedicalRecord | null,
   ): Promise<PlanLinkInput[]> {
-    if (dto.type !== "return") return [];
+    if (!isReturnRecordType(dto.type)) return [];
     const existingLinks = existing
       ? await tx.planItemFollowUp.findMany({
           where: { recordId: existing.id },
@@ -279,6 +280,9 @@ export class MedicalRecordsService {
           )
         : existingLinks;
     if (!links.length) {
+      if (existing?.type === "orthoReturn" && existingLinks.length === 0) {
+        return [];
+      }
       throw new BadRequestException("请至少勾选一行治疗计划");
     }
     const items = await tx.treatmentPlanItem.findMany({
@@ -486,10 +490,9 @@ export class MedicalRecordsService {
         data: { patientId: dto.patientId, visitId, ...data },
       });
       await this.syncPlanItems(tx, created.id, planItems);
-      const planLinkRows =
-        dto.type === "return"
-          ? links
-          : await this.resolveIndexPlanLinks(tx, created.id, dto);
+      const planLinkRows = isReturnRecordType(dto.type)
+        ? links
+        : await this.resolveIndexPlanLinks(tx, created.id, dto);
       await this.writePlanLinks(tx, created.id, planLinkRows);
       const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id: created.id },
@@ -520,10 +523,9 @@ export class MedicalRecordsService {
         data: { visitId, ...data },
       });
       await this.syncPlanItems(tx, id, planItems);
-      const planLinkRows =
-        dto.type === "return"
-          ? links
-          : await this.resolveIndexPlanLinks(tx, id, dto);
+      const planLinkRows = isReturnRecordType(dto.type)
+        ? links
+        : await this.resolveIndexPlanLinks(tx, id, dto);
       await this.writePlanLinks(tx, id, planLinkRows);
       const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id },

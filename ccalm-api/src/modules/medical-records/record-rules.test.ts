@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   hasTreatment,
+  isReturnRecordType,
   isTreatmentRequired,
   MEDICAL_RECORD_FIELDS,
   normalizePlanItems,
@@ -279,6 +280,15 @@ describe("isTreatmentRequired", () => {
     expect(isTreatmentRequired("orthoFirst")).toBe(false);
     expect(isTreatmentRequired("return")).toBe(true);
     expect(isTreatmentRequired("orthoReturn")).toBe(true);
+  });
+});
+
+describe("isReturnRecordType", () => {
+  it("复诊和正畸复诊可挂计划", () => {
+    expect(isReturnRecordType("return")).toBe(true);
+    expect(isReturnRecordType("orthoReturn")).toBe(true);
+    expect(isReturnRecordType("first")).toBe(false);
+    expect(isReturnRecordType("orthoFirst")).toBe(false);
   });
 });
 
