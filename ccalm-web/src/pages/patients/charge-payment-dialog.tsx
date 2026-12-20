@@ -125,7 +125,9 @@ export function ChargePaymentDialog({
               </div>
               <div>
                 <div className="text-muted-foreground">已收</div>
-                <div className="font-medium">{formatMoney(shownOrder.paid)}</div>
+                <div className="font-medium">
+                  {formatMoney(shownOrder.paid)}
+                </div>
               </div>
               <div>
                 <div className="text-muted-foreground">欠费</div>
