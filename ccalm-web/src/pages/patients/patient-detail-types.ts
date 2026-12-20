@@ -93,7 +93,11 @@ export type MedicalRecord = {
   updatedAt: string;
 };
 
-export type PlanLink = ToothEntry & { planItemId: number; completes: boolean };
+export type PlanLink = ToothEntry & {
+  planLineId: number;
+  planItemId: number;
+  completes: boolean;
+};
 
 export type ChargeOrder = {
   id: number;

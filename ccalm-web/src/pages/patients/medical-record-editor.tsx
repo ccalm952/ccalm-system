@@ -78,8 +78,8 @@ type FormState = Record<MedicalRecordTextField, string> &
     doctor: string;
     nurse: string;
     planLinks: {
-      planItemId?: number;
-      planItemIndex?: number;
+      planLineId?: number;
+      planLineIndex?: number;
       completes: boolean;
     }[];
     images: PatientImage[];
@@ -142,12 +142,10 @@ function toForm(
     remark: record?.remark ?? "",
     planLinks: record
       ? record.planLinks.map((l) => ({
-          planItemId: l.planItemId,
+          planLineId: l.planLineId,
           completes: l.completes,
         }))
-      : plan?.startItemId != null
-        ? [{ planItemId: plan.startItemId, completes: false }]
-        : [],
+      : [],
     images: record?.images ?? [],
   };
 }
@@ -238,24 +236,14 @@ export function MedicalRecordEditor({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  function setLink(planItemId: number, link: boolean, completes: boolean) {
-    setForm((f) => ({
-      ...f,
-      planLinks: [
-        ...f.planLinks.filter((l) => l.planItemId !== planItemId),
-        ...(link ? [{ planItemId, completes }] : []),
-      ],
-    }));
-  }
-
-  function linkFor(item: { id?: number }, index: number) {
+  function linkFor(line: { id?: number }, index: number) {
     return form.planLinks.find((l) =>
-      item.id != null ? l.planItemId === item.id : l.planItemIndex === index,
+      line.id != null ? l.planLineId === line.id : l.planLineIndex === index,
     );
   }
 
   function setRowLink(
-    item: { id?: number },
+    line: { id?: number },
     index: number,
     link: boolean,
     completes: boolean,
@@ -264,22 +252,60 @@ export function MedicalRecordEditor({
       ...f,
       planLinks: [
         ...f.planLinks.filter((l) =>
-          item.id != null
-            ? l.planItemId !== item.id
-            : l.planItemIndex !== index,
+          line.id != null
+            ? l.planLineId !== line.id
+            : l.planLineIndex !== index,
         ),
         ...(link
           ? [
               {
-                ...(item.id != null
-                  ? { planItemId: item.id }
-                  : { planItemIndex: index }),
+                ...(line.id != null
+                  ? { planLineId: line.id }
+                  : { planLineIndex: index }),
                 completes,
               },
             ]
           : []),
       ],
     }));
+  }
+
+  function renderLineChecks(
+    line: { id?: number; doneDate?: string | null },
+    index: number,
+    doneHere: boolean,
+  ) {
+    const link = linkFor(line, index);
+    if (line.doneDate && !doneHere) {
+      return (
+        <Badge variant="secondary" className="h-auto text-sm">
+          已完成 {line.doneDate}
+        </Badge>
+      );
+    }
+    return (
+      <div className="flex items-center gap-4 text-sm">
+        <label className="flex items-center gap-2">
+          <Checkbox
+            checked={link != null}
+            onCheckedChange={(checked) =>
+              setRowLink(line, index, checked === true, false)
+            }
+          />
+          本次处理
+        </label>
+        <label className="flex items-center gap-2">
+          <Checkbox
+            checked={link?.completes ?? false}
+            disabled={link == null}
+            onCheckedChange={(checked) =>
+              setRowLink(line, index, true, checked === true)
+            }
+          />
+          本行已完成
+        </label>
+      </div>
+    );
   }
   async function save() {
     if (!form.doctor.trim()) {
@@ -308,10 +334,11 @@ export function MedicalRecordEditor({
     setSaving(true);
     try {
       const cleanPlan = cleanPlanItems(form.treatmentPlan);
+      const planLineCount = cleanPlan[0]?.lines.length ?? 0;
       const planLinks = form.planLinks.filter(
         (l) =>
-          l.planItemId != null ||
-          (l.planItemIndex != null && l.planItemIndex < cleanPlan.length),
+          l.planLineId != null ||
+          (l.planLineIndex != null && l.planLineIndex < planLineCount),
       );
       const body = {
         patientId,
@@ -492,49 +519,22 @@ export function MedicalRecordEditor({
                   entries={plan.items}
                   hideText
                   renderDetail={(index) => (
-                    <PlanQuoteView item={plan.items[index]} />
+                    <PlanQuoteView
+                      item={plan.items[index]}
+                      renderLineExtra={(line, lineIndex) =>
+                        renderLineChecks(
+                          line,
+                          lineIndex,
+                          record?.planLinks.some(
+                            (l) =>
+                              line.id != null &&
+                              l.planLineId === line.id &&
+                              l.completes,
+                          ) ?? false,
+                        )
+                      }
+                    />
                   )}
-                  renderExtra={(index) => {
-                    const item = plan.items[index];
-                    if (item.id == null) return null;
-                    const id = item.id;
-                    const link = form.planLinks.find(
-                      (l) => l.planItemId === id,
-                    );
-                    const doneHere = record?.planLinks.some(
-                      (l) => l.planItemId === id && l.completes,
-                    );
-                    if (item.doneDate && !doneHere) {
-                      return (
-                        <Badge variant="secondary" className="h-auto text-sm">
-                          已完成 {item.doneDate}
-                        </Badge>
-                      );
-                    }
-                    return (
-                      <div className="flex items-center gap-4">
-                        <label className="flex items-center gap-2">
-                          <Checkbox
-                            checked={link != null}
-                            onCheckedChange={(checked) =>
-                              setLink(id, checked, false)
-                            }
-                          />
-                          本次处理
-                        </label>
-                        <label className="flex items-center gap-2">
-                          <Checkbox
-                            checked={link?.completes ?? false}
-                            disabled={link == null}
-                            onCheckedChange={(checked) =>
-                              setLink(id, true, checked)
-                            }
-                          />
-                          本行已完成
-                        </label>
-                      </div>
-                    );
-                  }}
                 />
               </Field>
             ) : null}
@@ -557,42 +557,19 @@ export function MedicalRecordEditor({
                       ref={planGroupsRef}
                       value={form.treatmentPlan}
                       onValueChange={(v) => set("treatmentPlan", v)}
-                      renderGroupExtra={
+                      renderLineExtra={
                         form.type === "first" || form.type === "orthoFirst"
-                          ? (item, index) => (
-                              <div className="flex items-center gap-4 text-sm">
-                                <label className="flex items-center gap-2">
-                                  <Checkbox
-                                    checked={linkFor(item, index) != null}
-                                    onCheckedChange={(checked) =>
-                                      setRowLink(
-                                        item,
-                                        index,
-                                        checked === true,
-                                        false,
-                                      )
-                                    }
-                                  />
-                                  本次处理
-                                </label>
-                                <label className="flex items-center gap-2">
-                                  <Checkbox
-                                    checked={
-                                      linkFor(item, index)?.completes ?? false
-                                    }
-                                    onCheckedChange={(checked) =>
-                                      setRowLink(
-                                        item,
-                                        index,
-                                        true,
-                                        checked === true,
-                                      )
-                                    }
-                                  />
-                                  本行已完成
-                                </label>
-                              </div>
-                            )
+                          ? (line, index) =>
+                              renderLineChecks(
+                                line,
+                                index,
+                                record?.planLinks.some(
+                                  (l) =>
+                                    line.id != null &&
+                                    l.planLineId === line.id &&
+                                    l.completes,
+                                ) ?? false,
+                              )
                           : undefined
                       }
                     />

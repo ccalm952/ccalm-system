@@ -406,15 +406,14 @@ model MedicalRecord {
   @@index([visitId])
 }
 
-/// 初诊治疗计划的一组（完成/复诊挂接单元）；报价在明细行
+/// 初诊治疗计划的一组；报价、完成与复诊挂接都在明细行
 model TreatmentPlanItem {
-  id        Int                @id @default(autoincrement())
-  recordId  Int
-  record    MedicalRecord      @relation("PlanItems", fields: [recordId], references: [id], onDelete: Cascade)
-  sort      Int                @default(0)
-  teeth     String             @default("")
-  lines     TreatmentPlanLine[]
-  followUps PlanItemFollowUp[]
+  id       Int                 @id @default(autoincrement())
+  recordId Int
+  record   MedicalRecord       @relation("PlanItems", fields: [recordId], references: [id], onDelete: Cascade)
+  sort     Int                 @default(0)
+  teeth    String              @default("")
+  lines    TreatmentPlanLine[]
 
   @@index([recordId])
 }
@@ -436,22 +435,23 @@ model TreatmentPlanLine {
   /// 折扣率（%），空表示 100；金额 = 单价 × 数量 × 折扣率 / 100
   discountPercent Float?
   remark          String            @default("")
+  followUps       PlanItemFollowUp[]
 
   @@index([planItemId])
   @@index([feeItemId])
 }
 
-/// 复诊病历与治疗计划行的关联；一份复诊可处理多行
+/// 复诊病历与治疗计划明细行的关联；一份复诊可处理多行
 model PlanItemFollowUp {
   recordId   Int
   record     MedicalRecord     @relation(fields: [recordId], references: [id], onDelete: Cascade)
-  planItemId Int
-  planItem   TreatmentPlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+  planLineId Int
+  planLine   TreatmentPlanLine @relation(fields: [planLineId], references: [id], onDelete: Cascade)
   /// 该复诊是否完成了这一行
   completes  Boolean           @default(false)
 
-  @@id([recordId, planItemId])
-  @@index([planItemId])
+  @@id([recordId, planLineId])
+  @@index([planLineId])
 }
 
 /// 收费单；应收 = 明细金额合计，实收 = 支付记录合计

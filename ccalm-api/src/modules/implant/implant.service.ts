@@ -804,8 +804,16 @@ export class ImplantService {
     );
     const planItemId = matchPlanItemForImplant(toothNos, candidates);
     if (planItemId == null) return;
-    await tx.planItemFollowUp.create({
-      data: { recordId, planItemId, completes: false },
+    const planItem = initials
+      .flatMap((r) => r.planItems)
+      .find((p) => p.id === planItemId);
+    if (!planItem?.lines.length) return;
+    await tx.planItemFollowUp.createMany({
+      data: planItem.lines.map((line) => ({
+        recordId,
+        planLineId: line.id,
+        completes: false,
+      })),
     });
   }
 

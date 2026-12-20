@@ -41,21 +41,27 @@ const RECORD_INCLUDE = {
   planItems: {
     orderBy: { sort: "asc" },
     include: {
-      lines: { orderBy: { sort: "asc" } },
-      followUps: {
-        select: {
-          recordId: true,
-          completes: true,
-          record: { select: { visitDate: true } },
+      lines: {
+        orderBy: { sort: "asc" },
+        include: {
+          followUps: {
+            select: {
+              recordId: true,
+              completes: true,
+              record: { select: { visitDate: true } },
+            },
+          },
         },
       },
     },
   },
   planLinks: {
     include: {
-      planItem: { include: { lines: { orderBy: { sort: "asc" } } } },
+      planLine: {
+        include: { planItem: { select: { id: true, teeth: true } } },
+      },
     },
-    orderBy: { planItem: { sort: "asc" } },
+    orderBy: { planLine: { sort: "asc" } },
   },
 } satisfies Prisma.MedicalRecordInclude;
 
@@ -79,11 +85,8 @@ function mapRecord(r: RecordWithPlan) {
     oralExam: normalizeToothEntries(r.oralExam),
     auxiliaryExam: r.auxiliaryExam,
     diagnosis: normalizeToothEntries(r.diagnosis),
-    treatmentPlan: r.planItems.map((i) => ({
-      id: i.id,
-      teeth: i.teeth,
-      text: planGroupLabel(i.lines),
-      lines: i.lines.map((line) => ({
+    treatmentPlan: r.planItems.map((i) => {
+      const lines = i.lines.map((line) => ({
         id: line.id,
         feeItemId: line.feeItemId,
         name: line.name,
@@ -92,17 +95,39 @@ function mapRecord(r: RecordWithPlan) {
         quantity: line.quantity,
         discountPercent: line.discountPercent,
         remark: line.remark,
-      })),
-      // 初诊自己的处置关联不算复诊次数
-      followUpCount: i.followUps.filter((f) => f.recordId !== i.recordId)
-        .length,
-      doneDate: planItemDoneDate(
-        i.followUps.map((f) => ({
-          visitDate: f.record.visitDate,
-          completes: f.completes,
-        })),
-      ),
-    })),
+        // 初诊自己的处置关联不算复诊次数
+        followUpCount: line.followUps.filter((f) => f.recordId !== i.recordId)
+          .length,
+        doneDate: planItemDoneDate(
+          line.followUps.map((f) => ({
+            visitDate: f.record.visitDate,
+            completes: f.completes,
+          })),
+        ),
+      }));
+      const returnIds = new Set(
+        i.lines.flatMap((line) =>
+          line.followUps
+            .filter((f) => f.recordId !== i.recordId)
+            .map((f) => f.recordId),
+        ),
+      );
+      const doneDates = lines
+        .map((line) => line.doneDate)
+        .filter((d): d is string => d != null)
+        .sort();
+      return {
+        id: i.id,
+        teeth: i.teeth,
+        text: planGroupLabel(i.lines),
+        lines,
+        followUpCount: returnIds.size,
+        doneDate:
+          lines.length > 0 && doneDates.length === lines.length
+            ? doneDates[doneDates.length - 1]
+            : null,
+      };
+    }),
     treatment: normalizeToothEntries(r.treatment),
     advice: r.advice,
     remark: r.remark,
@@ -122,9 +147,10 @@ function mapRecord(r: RecordWithPlan) {
       createdAt: link.image.createdAt.toISOString(),
     })),
     planLinks: r.planLinks.map((l) => ({
-      planItemId: l.planItemId,
-      teeth: l.planItem.teeth,
-      text: planGroupLabel(l.planItem.lines),
+      planLineId: l.planLineId,
+      planItemId: l.planLine.planItem.id,
+      teeth: l.planLine.teeth || l.planLine.planItem.teeth,
+      text: l.planLine.name,
       completes: l.completes,
     })),
     updatedAt: r.updatedAt.toISOString(),
@@ -284,16 +310,16 @@ export class MedicalRecordsService {
     const existingLinks = existing
       ? await tx.planItemFollowUp.findMany({
           where: { recordId: existing.id },
-          select: { planItemId: true, completes: true },
+          select: { planLineId: true, completes: true },
         })
       : [];
     const links =
       dto.planLinks !== undefined
         ? normalizePlanLinks(
             dto.planLinks
-              .filter((l) => l.planItemId != null)
+              .filter((l) => l.planLineId != null)
               .map((l) => ({
-                planItemId: l.planItemId as number,
+                planLineId: l.planLineId as number,
                 completes: l.completes,
               })),
           )
@@ -304,17 +330,19 @@ export class MedicalRecordsService {
       }
       throw new BadRequestException("请至少勾选一行治疗计划");
     }
-    const items = await tx.treatmentPlanItem.findMany({
-      where: { id: { in: links.map((l) => l.planItemId) } },
-      include: { record: { select: { patientId: true } } },
+    const lines = await tx.treatmentPlanLine.findMany({
+      where: { id: { in: links.map((l) => l.planLineId) } },
+      include: {
+        planItem: { include: { record: { select: { patientId: true } } } },
+      },
     });
     if (
-      items.length !== links.length ||
-      items.some((i) => i.record.patientId !== dto.patientId)
+      lines.length !== links.length ||
+      lines.some((l) => l.planItem.record.patientId !== dto.patientId)
     ) {
       throw new BadRequestException("关联的治疗计划不存在");
     }
-    if (new Set(items.map((i) => i.recordId)).size > 1) {
+    if (new Set(lines.map((l) => l.planItem.recordId)).size > 1) {
       throw new BadRequestException("只能关联同一份初诊的治疗计划");
     }
     return links;
@@ -331,17 +359,18 @@ export class MedicalRecordsService {
     const items = await tx.treatmentPlanItem.findMany({
       where: { recordId },
       orderBy: { sort: "asc" },
-      select: { id: true },
+      include: { lines: { orderBy: { sort: "asc" }, select: { id: true } } },
     });
+    const lines = items.flatMap((i) => i.lines);
     const out: PlanLinkInput[] = [];
     for (const link of links) {
-      // 计划行被删/顺序变化时忽略这条关联，避免整份病历保存失败
+      // 明细行被删/顺序变化时忽略这条关联，避免整份病历保存失败
       const index =
-        link.planItemId != null
-          ? items.findIndex((i) => i.id === link.planItemId)
-          : (link.planItemIndex ?? -1);
-      if (index < 0 || index >= items.length) continue;
-      out.push({ planItemId: items[index].id, completes: link.completes });
+        link.planLineId != null
+          ? lines.findIndex((l) => l.id === link.planLineId)
+          : (link.planLineIndex ?? -1);
+      if (index < 0 || index >= lines.length) continue;
+      out.push({ planLineId: lines[index].id, completes: link.completes });
     }
     return out;
   }

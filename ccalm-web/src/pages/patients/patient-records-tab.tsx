@@ -28,6 +28,7 @@ import {
   returnTypeForFirst,
   planCourseStatus,
   planItemAmount,
+  planLineProgress,
   type PlanItem,
   type ToothEntry,
   shouldInsertRelatedImages,
@@ -453,8 +454,8 @@ function planProgress(record: MedicalRecord): string | null {
   const status = recordCourseStatus(record);
   if (status === "none") return null;
   if (status === "done") return "治疗完成";
-  const done = record.treatmentPlan.filter((i) => i.doneDate).length;
-  const progress = `治疗进度 ${done}/${record.treatmentPlan.length}`;
+  const { done, total } = planLineProgress(record.treatmentPlan);
+  const progress = `治疗进度 ${done}/${total}`;
   return status === "stopped"
     ? `治疗终止 ${record.planStoppedAt} / ${progress}`
     : progress;
@@ -546,7 +547,7 @@ export function PatientRecordsTab({
     if (isFirstType(r)) continue;
     for (const l of r.planLinks) {
       const list = followUps.get(l.planItemId) ?? [];
-      list.push(r);
+      if (!list.some((item) => item.id === r.id)) list.push(r);
       followUps.set(l.planItemId, list);
     }
   }

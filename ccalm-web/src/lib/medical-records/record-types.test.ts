@@ -11,6 +11,7 @@ import {
   medicalRecordFieldLabel,
   shouldInsertRelatedImages,
   planCourseStatus,
+  planLineProgress,
   discountPercentFromAmount,
   planItemAmount,
   planLineAmount,
@@ -40,6 +41,33 @@ describe("planCourseStatus", () => {
     expect(planCourseStatus([{ doneDate: null }], "2026-11-05")).toBe(
       "stopped",
     );
+  });
+});
+
+describe("planLineProgress", () => {
+  it("按明细行计数，一组多行也分开算", () => {
+    expect(
+      planLineProgress([{ doneDate: null, lines: [{}, {}, {}, {}] }]),
+    ).toEqual({ done: 0, total: 4 });
+  });
+
+  it("各行按自己的完成日期计数", () => {
+    expect(
+      planLineProgress([
+        {
+          doneDate: null,
+          lines: [{ doneDate: "2026-11-01" }, { doneDate: null }],
+        },
+        { doneDate: null, lines: [{ doneDate: null }] },
+      ]),
+    ).toEqual({ done: 1, total: 3 });
+  });
+
+  it("没有明细时仍按组计 1", () => {
+    expect(planLineProgress([{ doneDate: null, lines: [] }])).toEqual({
+      done: 0,
+      total: 1,
+    });
   });
 });
 

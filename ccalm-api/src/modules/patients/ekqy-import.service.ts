@@ -296,7 +296,7 @@ export class EkqyImportService {
           planItems: {
             id: number;
             teeth: string;
-            lines: { name: string }[];
+            lines: { id: number; name: string }[];
           }[];
         };
         type: ReturnType<typeof recordType>;
@@ -361,12 +361,16 @@ export class EkqyImportService {
       for (const link of followUps) {
         const host = createdRecords[link.recordIndex];
         if (!host) continue;
-        await tx.planItemFollowUp.create({
-          data: {
+        const planItem = createdRecords
+          .flatMap((item) => item.record.planItems)
+          .find((p) => p.id === link.planItemId);
+        if (!planItem?.lines.length) continue;
+        await tx.planItemFollowUp.createMany({
+          data: planItem.lines.map((line) => ({
             recordId: host.record.id,
-            planItemId: link.planItemId,
+            planLineId: line.id,
             completes: false,
-          },
+          })),
         });
       }
 

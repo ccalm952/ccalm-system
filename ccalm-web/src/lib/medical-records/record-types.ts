@@ -6,7 +6,7 @@ export type MedicalRecordType =
 
 export type ToothEntry = { teeth: string; text: string };
 
-/** 计划组内收费明细 */
+/** 计划组内收费明细；完成与复诊挂接按行 */
 export type PlanLine = {
   id?: number;
   feeItemId: number | null;
@@ -18,9 +18,11 @@ export type PlanLine = {
   /** 折扣率（%），空表示 100 */
   discountPercent?: number | null;
   remark?: string;
+  followUpCount?: number;
+  doneDate?: string | null;
 };
 
-/** 治疗计划组（完成/复诊单元）；text 为明细名拼接，便于只读展示 */
+/** 治疗计划组；text 为明细名拼接，便于只读展示。doneDate 为组内各行都完成的日期 */
 export type PlanItem = {
   id?: number;
   teeth: string;
@@ -40,6 +42,29 @@ export function planCourseStatus(
   if (!items.length) return "none";
   if (items.every((i) => i.doneDate)) return "done";
   return planStoppedAt ? "stopped" : "pending";
+}
+
+/** 与后端 modules/medical-records/record-rules.ts 一致：治疗进度按计划明细行计数；各行按自己的完成日期计 */
+export function planLineProgress(
+  items: {
+    doneDate?: string | null;
+    lines: readonly { doneDate?: string | null }[];
+  }[],
+): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const item of items) {
+    if (!item.lines.length) {
+      total += 1;
+      if (item.doneDate) done += 1;
+      continue;
+    }
+    total += item.lines.length;
+    for (const line of item.lines) {
+      if (line.doneDate) done += 1;
+    }
+  }
+  return { done, total };
 }
 
 export type MedicalRecordTextField =
