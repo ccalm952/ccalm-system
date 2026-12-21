@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,
@@ -137,38 +138,43 @@ export function ChargePaymentDialog({
               </div>
             </div>
             {shownOrder.payments.length ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>日期</TableHead>
-                    <TableHead>方式</TableHead>
-                    <TableHead>医生</TableHead>
-                    <TableHead>就诊</TableHead>
-                    <TableHead>金额</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {shownOrder.payments.map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell>{p.paidAt}</TableCell>
-                      <TableCell>{p.method || "—"}</TableCell>
-                      <TableCell>{p.doctor || "—"}</TableCell>
-                      <TableCell>
-                        {p.visitDate
-                          ? `${p.visitDate}${
-                              p.visitKind
-                                ? ` ${visitKindLabel(p.visitKind)}`
-                                : ""
-                            }`
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="tabular-nums">
-                        {formatChargeAmount(p.amount)}
-                      </TableCell>
+              <ScrollArea
+                scrollbars="horizontal"
+                className="w-full max-w-full min-w-0 [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible"
+              >
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>日期</TableHead>
+                      <TableHead>方式</TableHead>
+                      <TableHead>医生</TableHead>
+                      <TableHead>就诊</TableHead>
+                      <TableHead>金额</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {shownOrder.payments.map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell>{p.paidAt}</TableCell>
+                        <TableCell>{p.method || "—"}</TableCell>
+                        <TableCell>{p.doctor || "—"}</TableCell>
+                        <TableCell>
+                          {p.visitDate
+                            ? `${p.visitDate}${
+                                p.visitKind
+                                  ? ` ${visitKindLabel(p.visitKind)}`
+                                  : ""
+                              }`
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatChargeAmount(p.amount)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
             ) : null}
             {shownOrder.owed > 0 && shownOrder.status !== "void" ? (
               <>
