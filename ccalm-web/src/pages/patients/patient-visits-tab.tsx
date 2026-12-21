@@ -25,7 +25,7 @@ import {
   TimelineTitle,
 } from "@/components/ui/timeline";
 import { api } from "@/lib/api";
-import { formatMoney } from "@/lib/charges/charge-calc";
+import { formatChargeAmount } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import {
   visitKindLabel,
@@ -124,8 +124,10 @@ export function PatientVisitsTab({
                     ) : null}
                     {v.receivable != null ? (
                       <span className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
-                        <span>应收 {formatMoney(v.receivable)}</span>
-                        <span>已收 {formatMoney(v.coursePaid ?? 0)}</span>
+                        <span>应收 {formatChargeAmount(v.receivable)}</span>
+                        <span>
+                          已收 {formatChargeAmount(v.coursePaid ?? 0)}
+                        </span>
                         <span
                           className={
                             (v.owed ?? 0) > 0
@@ -133,12 +135,12 @@ export function PatientVisitsTab({
                               : "text-primary"
                           }
                         >
-                          欠费 {formatMoney(v.owed ?? 0)}
+                          欠费 {formatChargeAmount(v.owed ?? 0)}
                         </span>
                       </span>
                     ) : v.paidAmount ? (
                       <span className="text-sm text-muted-foreground tabular-nums">
-                        已收 {formatMoney(v.paidAmount)}
+                        已收 {formatChargeAmount(v.paidAmount)}
                       </span>
                     ) : null}
 

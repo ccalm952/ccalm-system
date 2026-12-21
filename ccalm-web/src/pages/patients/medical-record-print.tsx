@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { CLINIC_PRINT } from "@/lib/clinic-print";
-import { formatMoney } from "@/lib/charges/charge-calc";
+import { formatChargeAmount } from "@/lib/charges/charge-calc";
 import {
   isEntryField,
   MEDICAL_RECORD_FIELDS,
@@ -182,14 +182,14 @@ export function MedicalRecordPrintView({
 
       {courseCharge ? (
         <div className="mr-print-charge">
-          <span>治疗应收：{formatMoney(courseCharge.receivable)}</span>
-          <span>已收：{formatMoney(courseCharge.paid)}</span>
+          <span>治疗应收：{formatChargeAmount(courseCharge.receivable)}</span>
+          <span>已收：{formatChargeAmount(courseCharge.paid)}</span>
           <span
             className={
               courseCharge.owed > 0 ? "mr-print-charge-owed" : undefined
             }
           >
-            欠费：{formatMoney(courseCharge.owed)}
+            欠费：{formatChargeAmount(courseCharge.owed)}
           </span>
         </div>
       ) : null}

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
-import { formatMoney, sumMoney } from "@/lib/charges/charge-calc";
+import { formatChargeAmount, sumMoney } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import {
   isEntryField,
@@ -70,11 +70,11 @@ function ChargeSummary({
   return (
     <span className="flex flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
       <span>
-        {prefix}应收：{formatMoney(charge.receivable)}
+        {prefix}应收：{formatChargeAmount(charge.receivable)}
       </span>
       {charge.owed > 0 ? (
         <span className="text-destructive">
-          欠费：{formatMoney(charge.owed)}
+          欠费：{formatChargeAmount(charge.owed)}
         </span>
       ) : null}
     </span>
@@ -84,13 +84,13 @@ function ChargeSummary({
 function CourseChargeSummary({ order }: { order: ChargeOrder }) {
   return (
     <span className="flex h-8 flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
-      <span>治疗应收：{formatMoney(order.receivable)}</span>
-      <span>已收：{formatMoney(order.paid)}</span>
+      <span>治疗应收：{formatChargeAmount(order.receivable)}</span>
+      <span>已收：{formatChargeAmount(order.paid)}</span>
       {order.status === "void" ? (
         <span className="text-destructive">已作废</span>
       ) : order.owed > 0 ? (
         <span className="text-destructive">
-          欠费：{formatMoney(order.owed)}
+          欠费：{formatChargeAmount(order.owed)}
         </span>
       ) : (
         <span className="text-primary">已结清</span>
@@ -831,7 +831,7 @@ export function PatientRecordsTab({
                         ) : null}
                         {!courseOrder && quotedTotal > 0 ? (
                           <span className="flex h-8 items-center text-muted-foreground tabular-nums">
-                            治疗报价：{formatMoney(quotedTotal)}
+                            治疗报价：{formatChargeAmount(quotedTotal)}
                           </span>
                         ) : null}
                       </div>

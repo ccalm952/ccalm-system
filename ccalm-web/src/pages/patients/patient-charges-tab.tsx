@@ -27,7 +27,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { CHARGE_STATE_LABELS, formatMoney } from "@/lib/charges/charge-calc";
+import {
+  CHARGE_STATE_LABELS,
+  formatChargeAmount,
+} from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import { visitKindLabel } from "@/lib/visits/visit-options";
 import { cn } from "cn";
@@ -60,7 +63,7 @@ function SummaryItem({
           danger && value > 0 && "text-destructive",
         )}
       >
-        {formatMoney(value)}
+        {formatChargeAmount(value)}
       </span>
     </div>
   );
@@ -225,7 +228,7 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                         {o.items.map((i) => i.name).join("，")}
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        {formatMoney(o.receivable)}
+                        {formatChargeAmount(o.receivable)}
                       </TableCell>
                       <TableCell className="tabular-nums">
                         {o.payments.length ? (
@@ -240,7 +243,7 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                             }
                             onClick={() => togglePayments(o.id)}
                           >
-                            {formatMoney(o.paid)}
+                            {formatChargeAmount(o.paid)}
                             <span className="text-xs text-muted-foreground">
                               ({o.payments.length}笔)
                             </span>
@@ -252,7 +255,7 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                             />
                           </button>
                         ) : (
-                          formatMoney(o.paid)
+                          formatChargeAmount(o.paid)
                         )}
                       </TableCell>
                       <TableCell
@@ -261,7 +264,7 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                           o.owed > 0 && "text-destructive",
                         )}
                       >
-                        {formatMoney(o.owed)}
+                        {formatChargeAmount(o.owed)}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -340,7 +343,7 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                                     <TableCell>{p.method || "—"}</TableCell>
                                     <TableCell>{p.doctor || "—"}</TableCell>
                                     <TableCell className="tabular-nums">
-                                      {formatMoney(p.amount)}
+                                      {formatChargeAmount(p.amount)}
                                     </TableCell>
                                     <TableCell>
                                       {p.visitDate
