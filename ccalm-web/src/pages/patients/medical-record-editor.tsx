@@ -471,7 +471,7 @@ export function MedicalRecordEditor({
           </div>
         </CardHeader>
         <ScrollArea className="min-h-0 flex-1">
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-4 overflow-x-auto">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <Field>
                 <FieldLabel>

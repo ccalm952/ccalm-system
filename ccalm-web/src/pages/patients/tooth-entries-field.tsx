@@ -96,8 +96,8 @@ export function ToothEntriesView({
     <div className="flex flex-col gap-3">
       {entries.map((entry, index) => (
         <div key={index} className="flex flex-col gap-3">
-          <div className="flex min-h-10 items-start gap-6 px-4 py-1">
-            <div className="flex w-40 shrink-0 items-center justify-center self-center">
+          <div className="flex min-h-10 flex-col items-stretch gap-3 py-1 md:flex-row md:items-start md:gap-6 md:px-4 print:flex-row print:items-start print:gap-6 print:px-4">
+            <div className="flex w-40 shrink-0 items-center justify-start md:justify-center md:self-center print:justify-center print:self-center">
               {entry.teeth ? (
                 <ToothPositionField
                   large
@@ -114,7 +114,9 @@ export function ToothEntriesView({
               {renderDetail?.(index)}
             </div>
             {renderExtra ? (
-              <div className="shrink-0 self-center">{renderExtra(index)}</div>
+              <div className="min-w-0 md:shrink-0 md:self-center print:shrink-0 print:self-center">
+                {renderExtra(index)}
+              </div>
             ) : null}
           </div>
           {renderBelow?.(index)}
