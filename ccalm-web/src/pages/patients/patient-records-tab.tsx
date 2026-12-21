@@ -68,7 +68,7 @@ function ChargeSummary({
   prefix?: string;
 }) {
   return (
-    <span className="flex items-center gap-3 text-muted-foreground tabular-nums">
+    <span className="flex flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
       <span>
         {prefix}应收：{formatMoney(charge.receivable)}
       </span>
@@ -113,9 +113,9 @@ function PlanItemStatus({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2 md:gap-3">
       {item.followUpCount ? (
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {ownHandled ? (
             <span className="text-muted-foreground">初诊已处置</span>
           ) : null}
@@ -245,7 +245,7 @@ function PlanFollowUps({
       {rows.map(({ record: r, treatment, completedCount }) => (
         <div
           key={r.id}
-          className="grid grid-cols-[6rem_1fr_auto_auto_auto] items-center gap-4 py-3"
+          className="flex flex-col gap-3 py-3 md:grid md:grid-cols-[6rem_1fr_auto_auto_auto] md:items-center md:gap-4"
         >
           <div className="text-primary tabular-nums">
             <div>{r.visitDate}</div>
@@ -258,7 +258,7 @@ function PlanFollowUps({
               </div>
             ) : null}
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             {treatment.length ? (
               <ToothEntriesView entries={treatment} />
             ) : (
@@ -292,14 +292,14 @@ function PlanFollowUps({
               完成 {completedCount} 行
             </Badge>
           ) : (
-            <span />
+            <span className="hidden md:block" />
           )}
           {r.visitId != null && chargeByVisit.has(r.visitId) ? (
             <ChargeSummary charge={chargeByVisit.get(r.visitId)!} />
           ) : (
-            <span />
+            <span className="hidden md:block" />
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="secondary" onClick={() => onEdit(r)}>
               编辑
             </Button>
@@ -435,10 +435,10 @@ function RecordBody({
       {rows.map((row) => (
         <div
           key={row.key}
-          className="grid grid-cols-[5rem_1fr] items-start gap-2 py-3 first:pt-0 last:pb-0"
+          className="grid grid-cols-1 items-start gap-1 py-3 first:pt-0 last:pb-0 md:grid-cols-[5rem_1fr] md:gap-2"
         >
           <span className="text-muted-foreground">{row.label}</span>
-          {row.content}
+          <div className="min-w-0">{row.content}</div>
         </div>
       ))}
     </div>
@@ -778,11 +778,11 @@ export function PatientRecordsTab({
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="relative flex flex-col gap-4">
+      <CardContent className="relative flex flex-col gap-4 overflow-x-auto">
         {!loading && !timeline.length ? (
           <div className="py-8 text-center text-muted-foreground">暂无病历</div>
         ) : null}
-        <div className="flex flex-col">
+        <div className="flex flex-col md:min-w-[56rem] print:min-w-0">
           {timeline.map((record) => {
             const isOpen = expanded.has(record.id);
             const courseOrder =
@@ -793,15 +793,18 @@ export function PatientRecordsTab({
               ? courseQuotedTotal(record)
               : 0;
             return (
-              <div key={record.id} className="grid grid-cols-[7rem_1fr]">
-                <div className="relative border-r pt-[17px] pr-5 text-right text-primary tabular-nums">
-                  <div className="flex h-8 flex-col justify-center">
+              <div
+                key={record.id}
+                className="flex flex-col md:grid md:grid-cols-[7rem_1fr]"
+              >
+                <div className="flex items-baseline gap-2 pb-2 text-primary tabular-nums md:relative md:border-r md:pt-[17px] md:pr-5 md:pb-0 md:text-right">
+                  <div className="flex flex-row gap-2 md:h-8 md:flex-col md:justify-center md:gap-0">
                     <div>{record.visitDate}</div>
                     <div>{record.visitTime}</div>
                   </div>
-                  <span className="absolute top-[27px] -right-[6.5px] size-3 rounded-full border-2 border-primary bg-background" />
+                  <span className="absolute top-[27px] -right-[6.5px] hidden size-3 rounded-full border-2 border-primary bg-background md:block" />
                 </div>
-                <div className="pb-4 pl-5">
+                <div className="min-w-0 pb-4 md:pl-5">
                   <div className="flex flex-col gap-3 rounded-lg border p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-3">

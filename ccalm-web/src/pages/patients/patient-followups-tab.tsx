@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -112,89 +113,92 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
         </div>
       </CardHeader>
       <CardContent className="relative">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>计划日期</TableHead>
-              <TableHead>类型</TableHead>
-              <TableHead>内容</TableHead>
-              <TableHead>随访人员</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>随访结果</TableHead>
-              <TableHead className="text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
+        <ScrollArea className="w-full max-w-full [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={7} className="text-muted-foreground">
-                  暂无随访
-                </TableCell>
+                <TableHead>计划日期</TableHead>
+                <TableHead>类型</TableHead>
+                <TableHead>内容</TableHead>
+                <TableHead>随访人员</TableHead>
+                <TableHead>状态</TableHead>
+                <TableHead>随访结果</TableHead>
+                <TableHead className="text-right">操作</TableHead>
               </TableRow>
-            ) : (
-              rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{row.planDate}</TableCell>
-                  <TableCell>{followUpTypeLabel(row.type)}</TableCell>
-                  <TableCell className="max-w-72 truncate">
-                    {row.content}
-                  </TableCell>
-                  <TableCell>{row.doctor}</TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">
-                      {followUpStatusLabel(row.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-72 truncate">
-                    {row.result}
-                    {row.satisfaction
-                      ? `（${followUpSatisfactionLabel(row.satisfaction)}）`
-                      : ""}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {row.status === "pending" ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setCompleting(row)}
-                          >
-                            执行
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => {
-                              setEditing(row);
-                              setDialogOpen(true);
-                            }}
-                          >
-                            编辑
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setCancelling(row)}
-                          >
-                            取消
-                          </Button>
-                        </>
-                      ) : null}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => setDeleting(row)}
-                      >
-                        删除
-                      </Button>
-                    </div>
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-muted-foreground">
+                    暂无随访
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : (
+                rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>{row.planDate}</TableCell>
+                    <TableCell>{followUpTypeLabel(row.type)}</TableCell>
+                    <TableCell className="max-w-72 truncate">
+                      {row.content}
+                    </TableCell>
+                    <TableCell>{row.doctor}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">
+                        {followUpStatusLabel(row.status)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-w-72 truncate">
+                      {row.result}
+                      {row.satisfaction
+                        ? `（${followUpSatisfactionLabel(row.satisfaction)}）`
+                        : ""}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {row.status === "pending" ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setCompleting(row)}
+                            >
+                              执行
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => {
+                                setEditing(row);
+                                setDialogOpen(true);
+                              }}
+                            >
+                              编辑
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setCancelling(row)}
+                            >
+                              取消
+                            </Button>
+                          </>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setDeleting(row)}
+                        >
+                          删除
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
         {loading ? (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50">
             <Spinner className="size-8 opacity-60" />

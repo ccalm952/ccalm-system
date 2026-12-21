@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CompleteFollowUpDialog } from "@/components/follow-ups/complete-follow-up-dialog";
 import { ReturnLabCaseDialog } from "@/components/lab-cases/return-lab-case-dialog";
 import { ToothPositionField } from "@/components/tooth-chart/tooth-chart";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -475,355 +476,383 @@ export function WorkbenchPage() {
         </CardHeader>
         <CardContent>
           <div className="relative">
-            {tab === "today" ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>手机</TableHead>
-                    <TableHead>病历号</TableHead>
-                    <TableHead>类型</TableHead>
-                    <TableHead>内容</TableHead>
-                    <TableHead>医生 / 经办</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
-                  {visibleVisits.length === 0 ? (
+            <ScrollArea
+              key={tab}
+              className="w-full max-w-full [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible"
+            >
+              {tab === "today" ? (
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={6} className="text-muted-foreground">
-                        {statusFilter
-                          ? `今日暂无${FILTER_LABELS[statusFilter]}患者`
-                          : "今日暂无就诊"}
-                      </TableCell>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>手机</TableHead>
+                      <TableHead>病历号</TableHead>
+                      <TableHead>类型</TableHead>
+                      <TableHead>内容</TableHead>
+                      <TableHead>医生 / 经办</TableHead>
                     </TableRow>
-                  ) : (
-                    visibleVisits.map((v) => (
-                      <TableRow key={v.key}>
-                        <TableCell>
-                          <PatientLink id={v.patientId} name={v.name} />
-                        </TableCell>
-                        <TableCell>{v.phone}</TableCell>
-                        <TableCell>{v.chartNo}</TableCell>
-                        <TableCell>{TODAY_KIND_LABELS[v.kind]}</TableCell>
-                        <TableCell>
-                          {v.kind === "implant" && v.teeth?.length ? (
-                            <TeethCell teeth={v.teeth.join(",")} />
-                          ) : (
-                            todayVisitDetail(v)
-                          )}
-                        </TableCell>
-                        <TableCell>{v.staff}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            ) : tab === "pendingRecord" ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>日期</TableHead>
-                    <TableHead>时间</TableHead>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>手机</TableHead>
-                    <TableHead>病历号</TableHead>
-                    <TableHead>类型</TableHead>
-                    <TableHead>医生 / 经办</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
-                  {pendingRecordVisits.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-muted-foreground">
-                        暂无待写病历
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    pendingRecordVisits.map((v) => (
-                      <TableRow key={v.id}>
-                        <TableCell>{v.visitDate}</TableCell>
-                        <TableCell>{v.startTime}</TableCell>
-                        <TableCell>
-                          <PatientLink id={v.patientId} name={v.name} />
-                        </TableCell>
-                        <TableCell>{v.phone}</TableCell>
-                        <TableCell>{v.chartNo}</TableCell>
-                        <TableCell>{visitKindLabel(v.kind)}</TableCell>
-                        <TableCell>{v.doctor}</TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="secondary"
-                            nativeButton={false}
-                            render={
-                              <Link
-                                to={`${ROUTES.patients.detail(v.patientId)}?tab=records&visit=${v.id}`}
-                              />
-                            }
-                          >
-                            写病历
-                          </Button>
+                  </TableHeader>
+                  <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
+                    {visibleVisits.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={6}
+                          className="text-muted-foreground"
+                        >
+                          {statusFilter
+                            ? `今日暂无${FILTER_LABELS[statusFilter]}患者`
+                            : "今日暂无就诊"}
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            ) : tab === "followUpTask" ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>手机</TableHead>
-                    <TableHead>病历号</TableHead>
-                    <TableHead>类型</TableHead>
-                    <TableHead>计划日期</TableHead>
-                    <TableHead>内容</TableHead>
-                    <TableHead>随访人员</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
-                  {followUpTasks.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-muted-foreground">
-                        暂无待随访
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    followUpTasks.map((f) => (
-                      <TableRow key={f.id}>
-                        <TableCell>
-                          <PatientLink id={f.patientId} name={f.name} />
-                        </TableCell>
-                        <TableCell>{f.phone}</TableCell>
-                        <TableCell>{f.chartNo}</TableCell>
-                        <TableCell>
-                          {followUpTypeLabel(f.type as FollowUpType)}
-                        </TableCell>
-                        <TableCell>{f.planDate}</TableCell>
-                        <TableCell className="max-w-72 truncate">
-                          {f.content}
-                        </TableCell>
-                        <TableCell>{f.doctor}</TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setCompleting(f)}
-                          >
-                            执行
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            ) : tab === "pendingCourse" ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>手机</TableHead>
-                    <TableHead>病历号</TableHead>
-                    <TableHead>初诊日期</TableHead>
-                    <TableHead>进度</TableHead>
-                    <TableHead>牙位</TableHead>
-                    <TableHead>待完成计划</TableHead>
-                    <TableHead>上次就诊</TableHead>
-                    <TableHead>距离上次就诊</TableHead>
-                    <TableHead>医生</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pendingCourses.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={10} className="text-muted-foreground">
-                        暂无待完成治疗
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    pendingCourses.flatMap((c) => {
-                      const span = c.pendingItems.length;
-                      return c.pendingItems.map((item, index) => (
-                        <TableRow key={`${c.recordId}-${index}`}>
-                          {index === 0 ? (
-                            <>
-                              <TableCell rowSpan={span}>
-                                <PatientLink
-                                  id={c.patientId}
-                                  name={c.name}
-                                  to={`${ROUTES.patients.detail(c.patientId)}?tab=records&record=${c.recordId}`}
-                                />
-                              </TableCell>
-                              <TableCell rowSpan={span}>{c.phone}</TableCell>
-                              <TableCell rowSpan={span}>{c.chartNo}</TableCell>
-                              <TableCell rowSpan={span}>
-                                {c.firstVisitDate}
-                              </TableCell>
-                              <TableCell rowSpan={span}>
-                                {c.doneCount}/{c.totalCount}
-                              </TableCell>
-                            </>
-                          ) : null}
-                          <TableCell className="overflow-hidden p-0">
-                            <TeethCell teeth={item.teeth} />
+                    ) : (
+                      visibleVisits.map((v) => (
+                        <TableRow key={v.key}>
+                          <TableCell>
+                            <PatientLink id={v.patientId} name={v.name} />
                           </TableCell>
-                          <TableCell>{item.text}</TableCell>
-                          {index === 0 ? (
-                            <>
-                              <TableCell rowSpan={span}>
-                                {c.lastVisitDate}
-                              </TableCell>
-                              <TableCell rowSpan={span}>
-                                {c.daysSinceLastVisit} 天
-                              </TableCell>
-                              <TableCell rowSpan={span}>{c.doctor}</TableCell>
-                            </>
-                          ) : null}
+                          <TableCell>{v.phone}</TableCell>
+                          <TableCell>{v.chartNo}</TableCell>
+                          <TableCell>{TODAY_KIND_LABELS[v.kind]}</TableCell>
+                          <TableCell>
+                            {v.kind === "implant" && v.teeth?.length ? (
+                              <TeethCell teeth={v.teeth.join(",")} />
+                            ) : (
+                              todayVisitDetail(v)
+                            )}
+                          </TableCell>
+                          <TableCell>{v.staff}</TableCell>
                         </TableRow>
-                      ));
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            ) : tab === "labCase" ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>手机</TableHead>
-                    <TableHead>病历号</TableHead>
-                    <TableHead>类型</TableHead>
-                    <TableHead>牙位</TableHead>
-                    <TableHead>取模日期</TableHead>
-                    <TableHead>送工时间</TableHead>
-                    <TableHead>送工天数</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>医生</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {visibleLabCases.length === 0 ? (
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              ) : tab === "pendingRecord" ? (
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={11} className="text-muted-foreground">
-                        暂无加工件待办
-                      </TableCell>
+                      <TableHead>日期</TableHead>
+                      <TableHead>时间</TableHead>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>手机</TableHead>
+                      <TableHead>病历号</TableHead>
+                      <TableHead>类型</TableHead>
+                      <TableHead>医生 / 经办</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
-                  ) : (
-                    visibleLabCases.map((c) => (
-                      <TableRow key={c.id}>
-                        <TableCell>
-                          <PatientLink id={c.patientId} name={c.name} />
+                  </TableHeader>
+                  <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
+                    {pendingRecordVisits.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={8}
+                          className="text-muted-foreground"
+                        >
+                          暂无待写病历
                         </TableCell>
-                        <TableCell>{c.phone}</TableCell>
-                        <TableCell>{c.chartNo}</TableCell>
-                        <TableCell>{c.kindLabel}</TableCell>
-                        <TableCell className="overflow-hidden p-0">
-                          <TeethCell teeth={c.teeth} />
+                      </TableRow>
+                    ) : (
+                      pendingRecordVisits.map((v) => (
+                        <TableRow key={v.id}>
+                          <TableCell>{v.visitDate}</TableCell>
+                          <TableCell>{v.startTime}</TableCell>
+                          <TableCell>
+                            <PatientLink id={v.patientId} name={v.name} />
+                          </TableCell>
+                          <TableCell>{v.phone}</TableCell>
+                          <TableCell>{v.chartNo}</TableCell>
+                          <TableCell>{visitKindLabel(v.kind)}</TableCell>
+                          <TableCell>{v.doctor}</TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="secondary"
+                              nativeButton={false}
+                              render={
+                                <Link
+                                  to={`${ROUTES.patients.detail(v.patientId)}?tab=records&visit=${v.id}`}
+                                />
+                              }
+                            >
+                              写病历
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              ) : tab === "followUpTask" ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>手机</TableHead>
+                      <TableHead>病历号</TableHead>
+                      <TableHead>类型</TableHead>
+                      <TableHead>计划日期</TableHead>
+                      <TableHead>内容</TableHead>
+                      <TableHead>随访人员</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
+                    {followUpTasks.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={8}
+                          className="text-muted-foreground"
+                        >
+                          暂无待随访
                         </TableCell>
-                        <TableCell>{c.impressedAt}</TableCell>
-                        <TableCell>{c.sentAt ?? ""}</TableCell>
-                        <TableCell>
-                          {formatDaysSinceSent(c.daysSinceSent)}
-                        </TableCell>
-                        <TableCell>{c.statusLabel}</TableCell>
-                        <TableCell>{c.doctor}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            {c.status === "pending_send" ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={labActingId === c.id}
-                                onClick={() => void actLabCase(c.id, "send")}
-                              >
-                                送工
-                              </Button>
-                            ) : null}
-                            {c.status === "in_lab" ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={labActingId === c.id}
-                                onClick={() => setReturning(c)}
-                              >
-                                回件
-                              </Button>
-                            ) : null}
-                            {c.status === "pending_try_abutment" ||
-                            c.status === "pending_try_coping" ||
-                            c.status === "pending_seat" ? (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                disabled={labActingId === c.id}
-                                onClick={() => void actLabCase(c.id, "rework")}
-                              >
-                                返工
-                              </Button>
-                            ) : null}
+                      </TableRow>
+                    ) : (
+                      followUpTasks.map((f) => (
+                        <TableRow key={f.id}>
+                          <TableCell>
+                            <PatientLink id={f.patientId} name={f.name} />
+                          </TableCell>
+                          <TableCell>{f.phone}</TableCell>
+                          <TableCell>{f.chartNo}</TableCell>
+                          <TableCell>
+                            {followUpTypeLabel(f.type as FollowUpType)}
+                          </TableCell>
+                          <TableCell>{f.planDate}</TableCell>
+                          <TableCell className="max-w-72 truncate">
+                            {f.content}
+                          </TableCell>
+                          <TableCell>{f.doctor}</TableCell>
+                          <TableCell className="text-right">
                             <Button
                               type="button"
                               variant="secondary"
-                              disabled={labActingId === c.id}
-                              onClick={() => void actLabCase(c.id, "cancel")}
+                              onClick={() => setCompleting(f)}
                             >
-                              取消
+                              执行
                             </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>姓名</TableHead>
-                    <TableHead>手机</TableHead>
-                    <TableHead>病历号</TableHead>
-                    <TableHead>标签</TableHead>
-                    <TableHead>型号</TableHead>
-                    <TableHead>上次就诊</TableHead>
-                    <TableHead>距离上次就诊</TableHead>
-                    <TableHead>医生</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
-                  {followUps.length === 0 ? (
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              ) : tab === "pendingCourse" ? (
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={8} className="text-muted-foreground">
-                        暂无正畸待随访
-                      </TableCell>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>手机</TableHead>
+                      <TableHead>病历号</TableHead>
+                      <TableHead>初诊日期</TableHead>
+                      <TableHead>进度</TableHead>
+                      <TableHead>牙位</TableHead>
+                      <TableHead>待完成计划</TableHead>
+                      <TableHead>上次就诊</TableHead>
+                      <TableHead>距离上次就诊</TableHead>
+                      <TableHead>医生</TableHead>
                     </TableRow>
-                  ) : (
-                    followUps.map((f) => (
-                      <TableRow key={f.id}>
-                        <TableCell>
-                          <PatientLink id={f.patientId} name={f.name} />
+                  </TableHeader>
+                  <TableBody>
+                    {pendingCourses.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={10}
+                          className="text-muted-foreground"
+                        >
+                          暂无待完成治疗
                         </TableCell>
-                        <TableCell>{f.phone}</TableCell>
-                        <TableCell>{f.chartNo}</TableCell>
-                        <TableCell>
-                          {orthodonticsCategoryLabel(f.category)}
-                        </TableCell>
-                        <TableCell>{f.applianceModel}</TableCell>
-                        <TableCell>{f.lastVisitDate ?? ""}</TableCell>
-                        <TableCell className="text-destructive">
-                          {f.daysSinceLastVisit} 天
-                        </TableCell>
-                        <TableCell>{f.doctor}</TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            )}
+                    ) : (
+                      pendingCourses.flatMap((c) => {
+                        const span = c.pendingItems.length;
+                        return c.pendingItems.map((item, index) => (
+                          <TableRow key={`${c.recordId}-${index}`}>
+                            {index === 0 ? (
+                              <>
+                                <TableCell rowSpan={span}>
+                                  <PatientLink
+                                    id={c.patientId}
+                                    name={c.name}
+                                    to={`${ROUTES.patients.detail(c.patientId)}?tab=records&record=${c.recordId}`}
+                                  />
+                                </TableCell>
+                                <TableCell rowSpan={span}>{c.phone}</TableCell>
+                                <TableCell rowSpan={span}>
+                                  {c.chartNo}
+                                </TableCell>
+                                <TableCell rowSpan={span}>
+                                  {c.firstVisitDate}
+                                </TableCell>
+                                <TableCell rowSpan={span}>
+                                  {c.doneCount}/{c.totalCount}
+                                </TableCell>
+                              </>
+                            ) : null}
+                            <TableCell className="overflow-hidden p-0">
+                              <TeethCell teeth={item.teeth} />
+                            </TableCell>
+                            <TableCell>{item.text}</TableCell>
+                            {index === 0 ? (
+                              <>
+                                <TableCell rowSpan={span}>
+                                  {c.lastVisitDate}
+                                </TableCell>
+                                <TableCell rowSpan={span}>
+                                  {c.daysSinceLastVisit} 天
+                                </TableCell>
+                                <TableCell rowSpan={span}>{c.doctor}</TableCell>
+                              </>
+                            ) : null}
+                          </TableRow>
+                        ));
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              ) : tab === "labCase" ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>手机</TableHead>
+                      <TableHead>病历号</TableHead>
+                      <TableHead>类型</TableHead>
+                      <TableHead>牙位</TableHead>
+                      <TableHead>取模日期</TableHead>
+                      <TableHead>送工时间</TableHead>
+                      <TableHead>送工天数</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead>医生</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visibleLabCases.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={11}
+                          className="text-muted-foreground"
+                        >
+                          暂无加工件待办
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      visibleLabCases.map((c) => (
+                        <TableRow key={c.id}>
+                          <TableCell>
+                            <PatientLink id={c.patientId} name={c.name} />
+                          </TableCell>
+                          <TableCell>{c.phone}</TableCell>
+                          <TableCell>{c.chartNo}</TableCell>
+                          <TableCell>{c.kindLabel}</TableCell>
+                          <TableCell className="overflow-hidden p-0">
+                            <TeethCell teeth={c.teeth} />
+                          </TableCell>
+                          <TableCell>{c.impressedAt}</TableCell>
+                          <TableCell>{c.sentAt ?? ""}</TableCell>
+                          <TableCell>
+                            {formatDaysSinceSent(c.daysSinceSent)}
+                          </TableCell>
+                          <TableCell>{c.statusLabel}</TableCell>
+                          <TableCell>{c.doctor}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              {c.status === "pending_send" ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={labActingId === c.id}
+                                  onClick={() => void actLabCase(c.id, "send")}
+                                >
+                                  送工
+                                </Button>
+                              ) : null}
+                              {c.status === "in_lab" ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={labActingId === c.id}
+                                  onClick={() => setReturning(c)}
+                                >
+                                  回件
+                                </Button>
+                              ) : null}
+                              {c.status === "pending_try_abutment" ||
+                              c.status === "pending_try_coping" ||
+                              c.status === "pending_seat" ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={labActingId === c.id}
+                                  onClick={() =>
+                                    void actLabCase(c.id, "rework")
+                                  }
+                                >
+                                  返工
+                                </Button>
+                              ) : null}
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={labActingId === c.id}
+                                onClick={() => void actLabCase(c.id, "cancel")}
+                              >
+                                取消
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>手机</TableHead>
+                      <TableHead>病历号</TableHead>
+                      <TableHead>标签</TableHead>
+                      <TableHead>型号</TableHead>
+                      <TableHead>上次就诊</TableHead>
+                      <TableHead>距离上次就诊</TableHead>
+                      <TableHead>医生</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
+                    {followUps.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={8}
+                          className="text-muted-foreground"
+                        >
+                          暂无正畸待随访
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      followUps.map((f) => (
+                        <TableRow key={f.id}>
+                          <TableCell>
+                            <PatientLink id={f.patientId} name={f.name} />
+                          </TableCell>
+                          <TableCell>{f.phone}</TableCell>
+                          <TableCell>{f.chartNo}</TableCell>
+                          <TableCell>
+                            {orthodonticsCategoryLabel(f.category)}
+                          </TableCell>
+                          <TableCell>{f.applianceModel}</TableCell>
+                          <TableCell>{f.lastVisitDate ?? ""}</TableCell>
+                          <TableCell className="text-destructive">
+                            {f.daysSinceLastVisit} 天
+                          </TableCell>
+                          <TableCell>{f.doctor}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
             {loading ? (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50">
                 <Spinner className="size-8 opacity-60" />
