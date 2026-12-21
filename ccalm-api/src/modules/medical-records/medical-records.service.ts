@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { MedicalRecord, Prisma } from "@prisma/client";
-import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
@@ -131,7 +130,6 @@ function mapRecord(r: RecordWithPlan) {
     treatment: normalizeToothEntries(r.treatment),
     advice: r.advice,
     remark: r.remark,
-    planStoppedAt: r.planStoppedAt,
     images: r.images.map((link) => ({
       id: link.image.id,
       patientId: link.image.patientId,
@@ -613,23 +611,6 @@ export class MedicalRecordsService {
       });
       await this.applyLabCaseHooks(tx, dto, saved);
       return saved;
-    });
-    return mapRecord(record);
-  }
-
-  async setPlanStopped(id: number, stopped: boolean) {
-    const existing = await this.prisma.medicalRecord.findUnique({
-      where: { id },
-      include: RECORD_INCLUDE,
-    });
-    if (!existing) throw new NotFoundException("病历不存在");
-    if (existing.type !== "first" || !existing.planItems.length) {
-      throw new BadRequestException("只有带治疗计划的初诊病历可以终止治疗");
-    }
-    const record = await this.prisma.medicalRecord.update({
-      where: { id },
-      data: { planStoppedAt: stopped ? dayjs().format("YYYY-MM-DD") : null },
-      include: RECORD_INCLUDE,
     });
     return mapRecord(record);
   }

@@ -246,16 +246,15 @@ export function planItemDoneDate(
   return dates.length ? dates[dates.length - 1] : null;
 }
 
-export type PlanCourseStatus = "none" | "pending" | "done" | "stopped";
+export type PlanCourseStatus = "none" | "pending" | "done";
 
-/** 与前端 lib/medical-records/record-types.ts 一致：计划组全部完成才算治疗完成；未完成且已终止的不再待完成 */
+/** 与前端 lib/medical-records/record-types.ts 一致：计划组全部完成才算治疗完成 */
 export function planCourseStatus(
   items: { doneDate: string | null }[],
-  planStoppedAt: string | null,
 ): PlanCourseStatus {
   if (!items.length) return "none";
   if (items.every((i) => i.doneDate)) return "done";
-  return planStoppedAt ? "stopped" : "pending";
+  return "pending";
 }
 
 /** 与前端 lib/medical-records/record-types.ts 一致：治疗进度按计划明细行计数；各行按自己的完成日期计 */

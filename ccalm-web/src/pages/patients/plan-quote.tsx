@@ -153,9 +153,9 @@ export function PlanQuoteView({
         return (
           <span
             key={line.id ?? i}
-            className="flex flex-wrap items-center gap-3 tabular-nums"
+            className="flex flex-wrap items-center gap-2 tabular-nums"
           >
-            <span className="flex w-40 max-w-full shrink-0 items-center justify-start md:justify-center print:justify-center">
+            <span className="flex w-40 max-w-full shrink-0 items-center justify-center">
               {line.teeth.trim() ? (
                 <ToothPositionField
                   plain

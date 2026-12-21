@@ -71,3 +71,22 @@ export function courseChargeItems(groups: CoursePlanGroup[]) {
     receivable: sumMoney(items.map((i) => i.amount)),
   };
 }
+
+/** 收费单明细是否仍与当前治疗计划生成的明细完全一致 */
+export function courseChargeItemsEqual(
+  expected: readonly CourseChargeItem[],
+  actual: readonly CourseChargeItem[],
+): boolean {
+  if (expected.length !== actual.length) return false;
+  return expected.every((item, index) => {
+    const billed = actual[index];
+    return (
+      item.feeItemId === billed.feeItemId &&
+      item.name === billed.name &&
+      item.teeth === billed.teeth &&
+      item.unitPrice === billed.unitPrice &&
+      item.quantity === billed.quantity &&
+      item.amount === billed.amount
+    );
+  });
+}

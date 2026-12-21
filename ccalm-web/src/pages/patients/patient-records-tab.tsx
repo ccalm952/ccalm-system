@@ -15,6 +15,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { formatChargeAmount, sumMoney } from "@/lib/charges/charge-calc";
@@ -83,7 +85,7 @@ function ChargeSummary({
 
 function CourseChargeSummary({ order }: { order: ChargeOrder }) {
   return (
-    <span className="flex h-8 flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
+    <span className="flex h-8 shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap text-muted-foreground tabular-nums">
       <span>治疗应收：{formatChargeAmount(order.receivable)}</span>
       <span>已收：{formatChargeAmount(order.paid)}</span>
       {order.status === "void" ? (
@@ -113,7 +115,7 @@ function PlanItemStatus({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 md:gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       {item.followUpCount ? (
         <span className="flex flex-wrap items-center gap-2">
           {ownHandled ? (
@@ -241,77 +243,81 @@ function PlanFollowUps({
   });
   if (!rows.length) return null;
   return (
-    <div className="flex flex-col divide-y rounded-lg bg-muted/50 px-4">
-      {rows.map(({ record: r, treatment, completedCount }) => (
-        <div
-          key={r.id}
-          className="flex flex-col gap-3 py-3 md:grid md:grid-cols-[6rem_1fr_auto_auto_auto] md:items-center md:gap-4"
-        >
-          <div className="text-primary tabular-nums">
-            <div>{r.visitDate}</div>
-            {r.doctor ? (
-              <div className="text-muted-foreground">医生：{r.doctor}</div>
-            ) : null}
-            {r.nurse ? (
-              <div className="text-muted-foreground">
-                配台：{formatStaffNames(r.nurse)}
-              </div>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            {treatment.length ? (
-              <ToothEntriesView entries={treatment} />
+    <div className="flex flex-col rounded-lg bg-muted/50 px-4">
+      {rows.map(({ record: r, treatment, completedCount }, index) => (
+        <React.Fragment key={r.id}>
+          <div className="grid grid-cols-[6rem_1fr_auto_auto_auto] items-center gap-4 py-2">
+            <div className="text-primary tabular-nums">
+              <div>{r.visitDate}</div>
+              {r.doctor ? (
+                <div className="text-muted-foreground">医生：{r.doctor}</div>
+              ) : null}
+              {r.nurse ? (
+                <div className="text-muted-foreground">
+                  配台：{formatStaffNames(r.nurse)}
+                </div>
+              ) : null}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              {treatment.length ? (
+                <ToothEntriesView entries={treatment} />
+              ) : (
+                <span className="text-muted-foreground">无处置</span>
+              )}
+              {expanded && r.advice ? (
+                <div className="whitespace-pre-wrap">
+                  <span className="text-muted-foreground">医嘱：</span>
+                  {r.advice}
+                </div>
+              ) : null}
+              {r.remark ? (
+                <div className="whitespace-pre-wrap">
+                  <span className="text-muted-foreground">备注：</span>
+                  {r.remark}
+                </div>
+              ) : null}
+              {expanded && r.images.length ? (
+                <div className="flex flex-col gap-2">
+                  <span className="text-muted-foreground">相关影像</span>
+                  <MedicalRecordRelatedImagesView
+                    images={r.images}
+                    visits={visits}
+                    onChanged={onImagesChanged}
+                  />
+                </div>
+              ) : null}
+            </div>
+            {completedCount ? (
+              <Badge variant="secondary" className="h-auto text-sm">
+                完成 {completedCount} 行
+              </Badge>
             ) : (
-              <span className="text-muted-foreground">无处置</span>
+              <span className="block" />
             )}
-            {expanded && r.advice ? (
-              <div className="whitespace-pre-wrap">
-                <span className="text-muted-foreground">医嘱：</span>
-                {r.advice}
-              </div>
-            ) : null}
-            {r.remark ? (
-              <div className="whitespace-pre-wrap">
-                <span className="text-muted-foreground">备注：</span>
-                {r.remark}
-              </div>
-            ) : null}
-            {expanded && r.images.length ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-muted-foreground">相关影像</span>
-                <MedicalRecordRelatedImagesView
-                  images={r.images}
-                  visits={visits}
-                  onChanged={onImagesChanged}
-                />
-              </div>
-            ) : null}
+            {r.visitId != null && chargeByVisit.has(r.visitId) ? (
+              <ChargeSummary charge={chargeByVisit.get(r.visitId)!} />
+            ) : (
+              <span className="block" />
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onEdit(r)}
+              >
+                编辑
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => onDelete(r)}
+              >
+                删除
+              </Button>
+            </div>
           </div>
-          {completedCount ? (
-            <Badge variant="secondary" className="h-auto text-sm">
-              完成 {completedCount} 行
-            </Badge>
-          ) : (
-            <span className="hidden md:block" />
-          )}
-          {r.visitId != null && chargeByVisit.has(r.visitId) ? (
-            <ChargeSummary charge={chargeByVisit.get(r.visitId)!} />
-          ) : (
-            <span className="hidden md:block" />
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" onClick={() => onEdit(r)}>
-              编辑
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onDelete(r)}
-            >
-              删除
-            </Button>
-          </div>
-        </div>
+          {index < rows.length - 1 ? <Separator /> : null}
+        </React.Fragment>
       ))}
     </div>
   );
@@ -431,15 +437,15 @@ function RecordBody({
     }
   }
   return (
-    <div className="flex flex-col divide-y">
-      {rows.map((row) => (
-        <div
-          key={row.key}
-          className="grid grid-cols-1 items-start gap-1 py-3 first:pt-0 last:pb-0 md:grid-cols-[5rem_1fr] md:gap-2"
-        >
-          <span className="text-muted-foreground">{row.label}</span>
-          <div className="min-w-0">{row.content}</div>
-        </div>
+    <div className="flex flex-col">
+      {rows.map((row, index) => (
+        <React.Fragment key={row.key}>
+          <div className="grid grid-cols-[5rem_1fr] items-start gap-2 py-2 first:pt-0 last:pb-0">
+            <span className="text-muted-foreground">{row.label}</span>
+            <div className="min-w-0">{row.content}</div>
+          </div>
+          {index < rows.length - 1 ? <Separator /> : null}
+        </React.Fragment>
       ))}
     </div>
   );
@@ -447,7 +453,7 @@ function RecordBody({
 
 function recordCourseStatus(record: MedicalRecord) {
   return record.type === "first" || record.type === "orthoFirst"
-    ? planCourseStatus(record.treatmentPlan, record.planStoppedAt)
+    ? planCourseStatus(record.treatmentPlan)
     : "none";
 }
 
@@ -456,10 +462,15 @@ function planProgress(record: MedicalRecord): string | null {
   if (status === "none") return null;
   if (status === "done") return "治疗完成";
   const { done, total } = planLineProgress(record.treatmentPlan);
-  const progress = `治疗进度 ${done}/${total}`;
-  return status === "stopped"
-    ? `治疗终止 ${record.planStoppedAt} / ${progress}`
-    : progress;
+  return `治疗进度 ${done}/${total}`;
+}
+
+function recordDateLabel(
+  record: Pick<MedicalRecord, "visitDate" | "visitTime">,
+): string {
+  return record.visitTime
+    ? `${record.visitDate} ${record.visitTime}`
+    : record.visitDate;
 }
 
 export function PatientRecordsTab({
@@ -492,7 +503,6 @@ export function PatientRecordsTab({
     () => new Set(),
   );
   const [deleting, setDeleting] = React.useState<MedicalRecord | null>(null);
-  const [stopping, setStopping] = React.useState<MedicalRecord | null>(null);
   const [coursePaying, setCoursePaying] = React.useState<ChargeOrder | null>(
     null,
   );
@@ -501,9 +511,6 @@ export function PatientRecordsTab({
   const heldDeleting = React.useRef(deleting);
   if (deleting) heldDeleting.current = deleting;
   const shownDeleting = deleting ?? heldDeleting.current;
-  const heldStopping = React.useRef(stopping);
-  if (stopping) heldStopping.current = stopping;
-  const shownStopping = stopping ?? heldStopping.current;
 
   const isEditing = editing != null;
   React.useEffect(() => {
@@ -626,20 +633,6 @@ export function PatientRecordsTab({
       toast.error(errorMessage(e));
     } finally {
       setDeleting(null);
-    }
-  }
-
-  async function setPlanStopped(record: MedicalRecord, stopped: boolean) {
-    try {
-      await api("PUT", `/medical-records/${record.id}/plan-stopped`, {
-        stopped,
-      });
-      toast.success(stopped ? "已终止治疗" : "已恢复治疗");
-      await load();
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setStopping(null);
     }
   }
 
@@ -778,43 +771,48 @@ export function PatientRecordsTab({
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="relative flex flex-col gap-4 overflow-x-auto">
+      <CardContent className="relative flex flex-col gap-4">
         {!loading && !timeline.length ? (
           <div className="py-8 text-center text-muted-foreground">暂无病历</div>
         ) : null}
-        <div className="flex flex-col md:min-w-[56rem] print:min-w-0">
-          {timeline.map((record) => {
-            const isOpen = expanded.has(record.id);
-            const courseOrder =
-              record.visitId != null
-                ? (courseOrderByVisit.get(record.visitId) ?? null)
-                : null;
-            const quotedTotal = isFirstType(record)
-              ? courseQuotedTotal(record)
-              : 0;
-            return (
-              <div
-                key={record.id}
-                className="flex flex-col md:grid md:grid-cols-[7rem_1fr]"
-              >
-                <div className="flex items-baseline gap-2 pb-2 text-primary tabular-nums md:relative md:border-r md:pt-[17px] md:pr-5 md:pb-0 md:text-right">
-                  <div className="flex flex-row gap-2 md:h-8 md:flex-col md:justify-center md:gap-0">
-                    <div>{record.visitDate}</div>
-                    <div>{record.visitTime}</div>
-                  </div>
-                  <span className="absolute top-[27px] -right-[6.5px] hidden size-3 rounded-full border-2 border-primary bg-background md:block" />
-                </div>
-                <div className="min-w-0 pb-4 md:pl-5">
-                  <div className="flex flex-col gap-3 rounded-lg border p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Badge variant="secondary" className="h-8 px-3 text-sm">
-                          {medicalRecordTypeLabel(record.type)}
-                        </Badge>
+        <ScrollArea scrollbars="horizontal" className="w-full max-w-full">
+          <div className="flex min-w-[56rem] flex-col print:min-w-0">
+            {timeline.map((record) => {
+              const isOpen = expanded.has(record.id);
+              const courseOrder =
+                record.visitId != null
+                  ? (courseOrderByVisit.get(record.visitId) ?? null)
+                  : null;
+              const quotedTotal = isFirstType(record)
+                ? courseQuotedTotal(record)
+                : 0;
+              return (
+                <div
+                  key={record.id}
+                  className="grid grid-cols-[1fr] pb-4 last:pb-0"
+                >
+                  <div className="flex flex-col gap-2 rounded-lg border p-4">
+                    <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap">
+                      <time
+                        dateTime={
+                          record.visitTime
+                            ? `${record.visitDate}T${record.visitTime}`
+                            : record.visitDate
+                        }
+                        className="text-sm font-medium text-primary tabular-nums"
+                      >
+                        {recordDateLabel(record)}
+                      </time>{" "}
+                      <span className="text-sm font-medium">
+                        {medicalRecordTypeLabel(record.type)}
+                      </span>
+                    </div>
+                    <div className="flex flex-nowrap items-center justify-between gap-2">
+                      <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
                         {planProgress(record) ? (
-                          <Badge variant="outline" className="h-8 px-3 text-sm">
+                          <span className="flex h-8 items-center text-sm font-medium">
                             {planProgress(record)}
-                          </Badge>
+                          </span>
                         ) : null}
                         {record.doctor ? (
                           <span className="flex h-8 items-center text-muted-foreground">
@@ -829,13 +827,18 @@ export function PatientRecordsTab({
                         {courseOrder ? (
                           <CourseChargeSummary order={courseOrder} />
                         ) : null}
+                        {courseOrder?.planDirty ? (
+                          <span className="flex h-8 items-center text-sm font-medium whitespace-nowrap text-amber-700">
+                            计划已修改，待同步
+                          </span>
+                        ) : null}
                         {!courseOrder && quotedTotal > 0 ? (
                           <span className="flex h-8 items-center text-muted-foreground tabular-nums">
                             治疗报价：{formatChargeAmount(quotedTotal)}
                           </span>
                         ) : null}
                       </div>
-                      <div className="flex flex-wrap items-center justify-end gap-2">
+                      <div className="flex shrink-0 flex-nowrap items-center justify-end gap-2">
                         <Button
                           type="button"
                           variant="secondary"
@@ -892,24 +895,6 @@ export function PatientRecordsTab({
                                   : "生成收费单"}
                             </Button>
                           )
-                        ) : null}
-                        {recordCourseStatus(record) === "pending" ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setStopping(record)}
-                          >
-                            终止治疗
-                          </Button>
-                        ) : null}
-                        {recordCourseStatus(record) === "stopped" ? (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => void setPlanStopped(record, false)}
-                          >
-                            恢复治疗
-                          </Button>
                         ) : null}
                         {isFirstType(record) ? (
                           <Button
@@ -973,10 +958,10 @@ export function PatientRecordsTab({
                     />
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </ScrollArea>
         {loading ? (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50">
             <Spinner className="size-8 opacity-60" />
@@ -1002,31 +987,6 @@ export function PatientRecordsTab({
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction onClick={() => void confirmDelete()}>
-              确定
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={stopping != null}
-        onOpenChange={(open) => {
-          if (!open) setStopping(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>终止治疗</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定终止 {shownStopping?.visitDate}{" "}
-              初诊的治疗吗？终止后不再出现在工作台待完成治疗中，可随时恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => stopping && void setPlanStopped(stopping, true)}
-            >
               确定
             </AlertDialogAction>
           </AlertDialogFooter>

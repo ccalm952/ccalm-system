@@ -13,7 +13,7 @@ import {
   roundMoney,
   sumMoney,
 } from "./charge-calc";
-import { courseChargeItems } from "./course-charge";
+import { courseChargeItems, courseChargeItemsEqual } from "./course-charge";
 import { AddChargePaymentDto, SaveChargeOrderDto } from "./dto/charge.dto";
 
 const orderInclude = {
@@ -28,13 +28,14 @@ type OrderWithDetail = Prisma.ChargeOrderGetPayload<{
   include: typeof orderInclude;
 }>;
 
-function mapOrder(o: OrderWithDetail) {
+function mapOrder(o: OrderWithDetail, planDirty = false) {
   const paid = sumMoney(o.payments.map((p) => p.amount));
   return {
     id: o.id,
     patientId: o.patientId,
     visitId: o.visitId,
     isCourse: o.isCourse,
+    planDirty,
     chargeDate: o.chargeDate,
     doctor: o.doctor,
     status: o.status,
@@ -75,7 +76,8 @@ export class ChargesService {
       include: orderInclude,
       orderBy: [{ chargeDate: "desc" }, { id: "desc" }],
     });
-    const orders = rows.map(mapOrder);
+    const dirtyIds = await this.dirtyCourseOrderIds(patientId, rows);
+    const orders = rows.map((row) => mapOrder(row, dirtyIds.has(row.id)));
     const active = orders.filter((o) => o.status !== "void");
     return {
       summary: {
@@ -85,6 +87,55 @@ export class ChargesService {
       },
       orders,
     };
+  }
+
+  private async dirtyCourseOrderIds(
+    patientId: number,
+    orders: OrderWithDetail[],
+  ): Promise<Set<number>> {
+    const dirtyIds = new Set<number>();
+    const visitIds = [
+      ...new Set(
+        orders
+          .filter((o) => o.isCourse && o.status !== "void" && o.visitId != null)
+          .map((o) => o.visitId as number),
+      ),
+    ];
+    if (!visitIds.length) return dirtyIds;
+
+    const records = await this.prisma.medicalRecord.findMany({
+      where: {
+        patientId,
+        visitId: { in: visitIds },
+        type: { in: ["first", "orthoFirst"] },
+      },
+      include: {
+        planItems: {
+          orderBy: { sort: "asc" },
+          include: { lines: { orderBy: { sort: "asc" } } },
+        },
+      },
+      orderBy: { id: "asc" },
+    });
+    const recordByVisit = new Map<number, (typeof records)[number]>();
+    for (const record of records) {
+      if (record.visitId != null && !recordByVisit.has(record.visitId)) {
+        recordByVisit.set(record.visitId, record);
+      }
+    }
+
+    for (const order of orders) {
+      if (!order.isCourse || order.status === "void" || order.visitId == null) {
+        continue;
+      }
+      const record = recordByVisit.get(order.visitId);
+      if (!record) continue;
+      const expected = courseChargeItems(record.planItems).items;
+      if (!courseChargeItemsEqual(expected, order.items)) {
+        dirtyIds.add(order.id);
+      }
+    }
+    return dirtyIds;
   }
 
   /** 项目名称取自收费项目目录；未关联目录的项目只能是原单里已有的 */
