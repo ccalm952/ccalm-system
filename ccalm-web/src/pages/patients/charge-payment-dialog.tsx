@@ -29,7 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { formatMoney, PAY_METHODS } from "@/lib/charges/charge-calc";
+import { formatChargeAmount, PAY_METHODS } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import { visitKindLabel } from "@/lib/visits/visit-options";
 import { StaffCombobox } from "./staff-combobox";
@@ -120,19 +120,19 @@ export function ChargePaymentDialog({
               <div>
                 <div className="text-muted-foreground">应收</div>
                 <div className="font-medium">
-                  {formatMoney(shownOrder.receivable)}
+                  {formatChargeAmount(shownOrder.receivable)}
                 </div>
               </div>
               <div>
                 <div className="text-muted-foreground">已收</div>
                 <div className="font-medium">
-                  {formatMoney(shownOrder.paid)}
+                  {formatChargeAmount(shownOrder.paid)}
                 </div>
               </div>
               <div>
                 <div className="text-muted-foreground">欠费</div>
                 <div className="font-medium text-destructive">
-                  {formatMoney(shownOrder.owed)}
+                  {formatChargeAmount(shownOrder.owed)}
                 </div>
               </div>
             </div>
@@ -163,7 +163,7 @@ export function ChargePaymentDialog({
                           : "—"}
                       </TableCell>
                       <TableCell className="tabular-nums">
-                        {formatMoney(p.amount)}
+                        {formatChargeAmount(p.amount)}
                       </TableCell>
                     </TableRow>
                   ))}

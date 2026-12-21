@@ -17,6 +17,12 @@ export function formatMoney(n: number): string {
   });
 }
 
+export function formatChargeAmount(n: number): string {
+  return n.toLocaleString("zh-CN", {
+    maximumFractionDigits: 0,
+  });
+}
+
 export type ChargeState = "void" | "settled" | "owing";
 
 export const CHARGE_STATE_LABELS: Record<ChargeState, string> = {

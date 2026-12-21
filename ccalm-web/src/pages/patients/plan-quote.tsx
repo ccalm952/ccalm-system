@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { ToothPositionField } from "@/components/tooth-chart/tooth-chart";
 import { Input } from "@/components/ui/input";
-import { formatMoney } from "@/lib/charges/charge-calc";
+import { formatChargeAmount } from "@/lib/charges/charge-calc";
 import {
   defaultPlanQuantity,
   discountPercentFromAmount,
@@ -92,7 +92,7 @@ export function PlanLineQuoteInputs({
       />
       <span className="text-muted-foreground">=</span>
       <span className="w-24 shrink-0 text-muted-foreground tabular-nums">
-        {listAmount == null ? "—" : formatMoney(listAmount)}
+        {listAmount == null ? "—" : formatChargeAmount(listAmount)}
       </span>
       {line.unitPrice != null ? (
         <>
@@ -126,7 +126,8 @@ export function PlanLineQuoteInputs({
       ) : null}
       {hasDiscount && effectiveUnit != null && amount != null ? (
         <span className="shrink-0 text-primary tabular-nums">
-          折后 {formatMoney(effectiveUnit)} × {quantity} = {formatMoney(amount)}
+          折后 {formatChargeAmount(effectiveUnit)} × {quantity} ={" "}
+          {formatChargeAmount(amount)}
         </span>
       ) : null}
     </div>
@@ -170,13 +171,13 @@ export function PlanQuoteView({
             ) : (
               <>
                 <span>
-                  {formatMoney(line.unitPrice)} × {qty} ={" "}
-                  {formatMoney(listAmount)}
+                  {formatChargeAmount(line.unitPrice)} × {qty} ={" "}
+                  {formatChargeAmount(listAmount)}
                 </span>
                 {hasDiscount && effectiveUnit != null && lineAmount != null ? (
                   <span className="text-primary">
-                    折后 {formatMoney(effectiveUnit)} × {qty} ={" "}
-                    {formatMoney(lineAmount)}
+                    折后 {formatChargeAmount(effectiveUnit)} × {qty} ={" "}
+                    {formatChargeAmount(lineAmount)}
                   </span>
                 ) : null}
               </>

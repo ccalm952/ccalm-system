@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { chargeItemAmount, chargeState, sumMoney } from "./charge-calc";
+import {
+  chargeItemAmount,
+  chargeState,
+  formatChargeAmount,
+  sumMoney,
+} from "./charge-calc";
 
 describe("charge-calc", () => {
   it("明细金额 = 单价 × 数量，保留两位小数", () => {
@@ -16,5 +21,10 @@ describe("charge-calc", () => {
     expect(chargeState("void", 100, 0)).toBe("void");
     expect(chargeState("normal", 100, 100)).toBe("settled");
     expect(chargeState("normal", 100, 40)).toBe("owing");
+  });
+
+  it("病历收费金额不带小数", () => {
+    expect(formatChargeAmount(4800)).toBe("4,800");
+    expect(formatChargeAmount(0)).toBe("0");
   });
 });

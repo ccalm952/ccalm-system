@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "cn";
-import { formatMoney } from "@/lib/charges/charge-calc";
+import { formatChargeAmount } from "@/lib/charges/charge-calc";
 import type { FeeCategory, FeeItem } from "@/lib/fee-catalog/types";
 
 const ALL = "all";
@@ -114,7 +114,7 @@ export function FeeCatalogPanel({
                         >
                           <span className="truncate">{item.name}</span>
                           <span className="text-muted-foreground tabular-nums">
-                            {formatMoney(item.price)}
+                            {formatChargeAmount(item.price)}
                           </span>
                         </Button>
                       ))

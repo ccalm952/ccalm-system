@@ -27,7 +27,7 @@ import {
 import { api } from "@/lib/api";
 import {
   chargeItemAmount,
-  formatMoney,
+  formatChargeAmount,
   PAY_METHODS,
   sumMoney,
 } from "@/lib/charges/charge-calc";
@@ -308,7 +308,7 @@ export function ChargeOrderEditor({
                     />
                   </TableCell>
                   <TableCell className="tabular-nums">
-                    {formatMoney(itemAmount(item))}
+                    {formatChargeAmount(itemAmount(item))}
                   </TableCell>
                   <TableCell>
                     <Button
@@ -331,7 +331,7 @@ export function ChargeOrderEditor({
           </Table>
           <div className="flex justify-end">
             <span className="font-medium tabular-nums">
-              应收合计：{formatMoney(receivable)}
+              应收合计：{formatChargeAmount(receivable)}
             </span>
           </div>
 
