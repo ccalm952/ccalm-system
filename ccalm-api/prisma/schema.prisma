@@ -390,8 +390,6 @@ model MedicalRecord {
   treatment      Json                @default("[]")
   advice         String              @default("")
   remark         String              @default("")
-  /// 初诊疗程终止（放弃）的日期；null 为未终止
-  planStoppedAt  String?
   /// 初诊病历的治疗计划，每行一个待完成项目
   planItems      TreatmentPlanItem[] @relation("PlanItems")
   /// 复诊病历本次处理的治疗计划行

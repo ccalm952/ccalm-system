@@ -87,7 +87,6 @@ export type MedicalRecord = {
   treatment: ToothEntry[];
   advice: string;
   remark: string;
-  planStoppedAt: string | null;
   planLinks: PlanLink[];
   images: PatientImage[];
   updatedAt: string;
@@ -104,6 +103,7 @@ export type ChargeOrder = {
   patientId: number;
   visitId: number | null;
   isCourse: boolean;
+  planDirty: boolean;
   chargeDate: string;
   doctor: string;
   status: "normal" | "void";

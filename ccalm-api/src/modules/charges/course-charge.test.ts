@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { courseChargeItems } from "./course-charge";
+import {
+  courseChargeItems,
+  courseChargeItemsEqual,
+  type CoursePlanGroup,
+} from "./course-charge";
 
 describe("courseChargeItems", () => {
   it("展平各组已报价明细并合计应收", () => {
@@ -162,5 +166,75 @@ describe("courseChargeItems", () => {
       unquotedCount: 0,
       receivable: 200,
     });
+  });
+});
+
+describe("courseChargeItemsEqual", () => {
+  const groups: CoursePlanGroup[] = [
+    {
+      teeth: "11,12",
+      lines: [
+        {
+          feeItemId: 1,
+          name: "树脂充填",
+          teeth: "",
+          unitPrice: 100,
+          quantity: 1,
+        },
+        {
+          feeItemId: 2,
+          name: "根管治疗",
+          teeth: "11",
+          unitPrice: 300,
+          quantity: 1,
+          discountPercent: 80,
+        },
+      ],
+    },
+  ];
+  const expected = courseChargeItems(groups).items;
+
+  it("当前计划生成的明细与原收费单完全一致", () => {
+    expect(courseChargeItemsEqual(expected, [...expected])).toBe(true);
+  });
+
+  it("项目、牙位、数量、单价或金额变化都判定为待同步", () => {
+    expect(
+      courseChargeItemsEqual(expected, [
+        { ...expected[0], name: "树脂充填术" },
+        expected[1],
+      ]),
+    ).toBe(false);
+    expect(
+      courseChargeItemsEqual(expected, [
+        { ...expected[0], teeth: "11" },
+        expected[1],
+      ]),
+    ).toBe(false);
+    expect(
+      courseChargeItemsEqual(expected, [
+        { ...expected[0], quantity: 2, amount: 200 },
+        expected[1],
+      ]),
+    ).toBe(false);
+    expect(
+      courseChargeItemsEqual(expected, [
+        { ...expected[0], unitPrice: 120, amount: 120 },
+        expected[1],
+      ]),
+    ).toBe(false);
+    expect(
+      courseChargeItemsEqual(expected, [
+        expected[0],
+        { ...expected[1], amount: 250 },
+      ]),
+    ).toBe(false);
+  });
+
+  it("明细数量或顺序变化也判定为待同步", () => {
+    expect(courseChargeItemsEqual(expected, [expected[0]])).toBe(false);
+    expect(courseChargeItemsEqual(expected, [expected[1], expected[0]])).toBe(
+      false,
+    );
   });
 });

@@ -75,7 +75,6 @@ export class WorkbenchService {
       this.prisma.medicalRecord.findMany({
         where: {
           type: "first",
-          planStoppedAt: null,
           planItems: {
             some: {
               OR: [
@@ -197,10 +196,7 @@ export class WorkbenchService {
         );
         return { r, items, lastVisitDate, progress };
       })
-      .filter(
-        ({ r, items }) =>
-          planCourseStatus(items, r.planStoppedAt) === "pending",
-      )
+      .filter(({ items }) => planCourseStatus(items) === "pending")
       .map(({ r, items, lastVisitDate, progress }) => ({
         recordId: r.id,
         patientId: r.patientId,

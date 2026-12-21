@@ -22,26 +22,17 @@ import {
 
 describe("planCourseStatus", () => {
   it("没有计划行时无治疗", () => {
-    expect(planCourseStatus([], null)).toBe("none");
+    expect(planCourseStatus([])).toBe("none");
   });
 
   it("有一行未完成即待完成", () => {
     expect(
-      planCourseStatus([{ doneDate: "2026-11-01" }, { doneDate: null }], null),
+      planCourseStatus([{ doneDate: "2026-11-01" }, { doneDate: null }]),
     ).toBe("pending");
   });
 
-  it("全部完成才完成，终止日期不影响", () => {
-    expect(planCourseStatus([{ doneDate: "2026-11-01" }], null)).toBe("done");
-    expect(planCourseStatus([{ doneDate: "2026-11-01" }], "2026-11-05")).toBe(
-      "done",
-    );
-  });
-
-  it("未完成且已终止为终止", () => {
-    expect(planCourseStatus([{ doneDate: null }], "2026-11-05")).toBe(
-      "stopped",
-    );
+  it("全部完成才完成", () => {
+    expect(planCourseStatus([{ doneDate: "2026-11-01" }])).toBe("done");
   });
 });
 

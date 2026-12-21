@@ -137,8 +137,8 @@ export function PatientDetailPage() {
         {patient ? (
           <>
             <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <CardContent className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="outline"
                     size="icon"
@@ -147,10 +147,10 @@ export function PatientDetailPage() {
                   >
                     <ChevronLeft />
                   </Button>
-                  <span className="text-base font-medium">{patient.name}</span>
+                  <span className="text-sm font-medium">{patient.name}</span>
                   {patient.chartNo ? (
                     <span className="text-muted-foreground">
-                      病历号：{patient.chartNo}
+                      {patient.chartNo}
                     </span>
                   ) : null}
                   {patient.gender ? <span>{patient.gender}</span> : null}

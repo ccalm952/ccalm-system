@@ -785,7 +785,6 @@ export class ImplantService {
         patientId,
         type: { in: ["first", "orthoFirst"] },
         visitDate: { lte: visitDate },
-        planStoppedAt: null,
       },
       include: {
         planItems: {

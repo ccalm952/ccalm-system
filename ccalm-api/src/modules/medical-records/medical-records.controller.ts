@@ -11,7 +11,6 @@ import {
 } from "@nestjs/common";
 
 import { SaveMedicalRecordDto } from "./dto/save-medical-record.dto";
-import { SetPlanStoppedDto } from "./dto/set-plan-stopped.dto";
 import { MedicalRecordsService } from "./medical-records.service";
 
 @Controller("medical-records")
@@ -34,14 +33,6 @@ export class MedicalRecordsController {
     @Body() dto: SaveMedicalRecordDto,
   ) {
     return this.records.update(id, dto);
-  }
-
-  @Put(":id/plan-stopped")
-  setPlanStopped(
-    @Param("id", ParseIntPipe) id: number,
-    @Body() dto: SetPlanStoppedDto,
-  ) {
-    return this.records.setPlanStopped(id, dto.stopped);
   }
 
   @Delete(":id")
