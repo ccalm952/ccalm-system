@@ -83,12 +83,15 @@ export function ToothEntriesView({
   renderExtra,
   renderBelow,
   renderDetail,
+  hideGroupTeethOnNarrow,
   hideText,
 }: {
   entries: ToothEntry[];
   renderExtra?: (index: number) => React.ReactNode;
   renderDetail?: (index: number) => React.ReactNode;
   renderBelow?: (index: number) => React.ReactNode;
+  /** 窄屏只显示收费明细时，隐藏计划组级牙位 */
+  hideGroupTeethOnNarrow?: boolean;
   /** 治疗计划组已用明细报价展示时，隐藏组级项目名拼接 */
   hideText?: boolean;
 }) {
@@ -96,8 +99,14 @@ export function ToothEntriesView({
     <div className="flex flex-col gap-2">
       {entries.map((entry, index) => (
         <div key={index} className="flex flex-col gap-2">
-          <div className="flex min-h-10 flex-row items-start gap-2">
-            <div className="flex w-40 shrink-0 items-center justify-center self-center">
+          <div className="flex min-h-10 flex-col gap-2 md:flex-row md:items-center">
+            <div
+              className={
+                hideGroupTeethOnNarrow
+                  ? "hidden w-40 shrink-0 items-center justify-center self-center md:flex"
+                  : "flex w-40 shrink-0 items-center justify-center self-center"
+              }
+            >
               {entry.teeth ? (
                 <ToothPositionField
                   large

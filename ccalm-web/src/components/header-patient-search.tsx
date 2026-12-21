@@ -22,7 +22,7 @@ function formatVisitDate(raw: string): string {
   return `${m[1]}/${m[2]}/${m[3]}`;
 }
 
-/** 页头全局患者搜索：姓名 / 手机 / 病历号，点选进入详情 */
+/** 页头全局患者搜索：姓名/手机/病历号，点选进入详情 */
 export function HeaderPatientSearch() {
   const navigate = useNavigate();
   const anchorRef = React.useRef<HTMLDivElement>(null);
@@ -105,7 +105,7 @@ export function HeaderPatientSearch() {
     >
       <div ref={anchorRef} className="w-full min-w-0">
         <ComboboxInput
-          placeholder="姓名 / 手机 / 病历号"
+          placeholder="姓名/手机/病历号"
           showTrigger={false}
           showClear={trimmed.length > 0}
           className="w-full"
