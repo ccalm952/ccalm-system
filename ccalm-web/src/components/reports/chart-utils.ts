@@ -24,13 +24,13 @@ export function sumValues(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0);
 }
 
-/** 金额轴刻度缩写：50万 / 20,000 */
+/** 金额轴刻度缩写：50万 / 20000 */
 export function formatAxisMoney(value: number): string {
   if (Math.abs(value) >= 100000) {
     const v = value / 10000;
     return `${v >= 100 ? Math.round(v) : Number(v.toFixed(1))}万`;
   }
-  return Math.round(value).toLocaleString("zh-CN");
+  return String(Math.round(value));
 }
 
 /** 取一个比 max 稍大的「好看」上限，便于画 4 等分刻度 */

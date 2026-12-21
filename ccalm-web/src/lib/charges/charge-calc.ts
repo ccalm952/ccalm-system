@@ -12,6 +12,7 @@ export function sumMoney(values: number[]): number {
 
 export function formatMoney(n: number): string {
   return n.toLocaleString("zh-CN", {
+    useGrouping: false,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -19,6 +20,7 @@ export function formatMoney(n: number): string {
 
 export function formatChargeAmount(n: number): string {
   return n.toLocaleString("zh-CN", {
+    useGrouping: false,
     maximumFractionDigits: 0,
   });
 }

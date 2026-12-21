@@ -14,8 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
@@ -72,11 +71,11 @@ function ChargeSummary({
   return (
     <span className="flex flex-wrap items-center gap-3 text-muted-foreground tabular-nums">
       <span>
-        {prefix}应收：{formatChargeAmount(charge.receivable)}
+        {prefix}应收:{formatChargeAmount(charge.receivable)}
       </span>
       {charge.owed > 0 ? (
         <span className="text-destructive">
-          欠费：{formatChargeAmount(charge.owed)}
+          欠费:{formatChargeAmount(charge.owed)}
         </span>
       ) : null}
     </span>
@@ -85,14 +84,14 @@ function ChargeSummary({
 
 function CourseChargeSummary({ order }: { order: ChargeOrder }) {
   return (
-    <span className="flex h-8 shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap text-muted-foreground tabular-nums">
-      <span>治疗应收：{formatChargeAmount(order.receivable)}</span>
-      <span>已收：{formatChargeAmount(order.paid)}</span>
+    <span className="flex h-5 shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap text-muted-foreground tabular-nums">
+      <span>应收:{formatChargeAmount(order.receivable)}</span>
+      <span>已收:{formatChargeAmount(order.paid)}</span>
       {order.status === "void" ? (
         <span className="text-destructive">已作废</span>
       ) : order.owed > 0 ? (
         <span className="text-destructive">
-          欠费：{formatChargeAmount(order.owed)}
+          欠费:{formatChargeAmount(order.owed)}
         </span>
       ) : (
         <span className="text-primary">已结清</span>
@@ -115,7 +114,7 @@ function PlanItemStatus({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2">
       {item.followUpCount ? (
         <span className="flex flex-wrap items-center gap-2">
           {ownHandled ? (
@@ -127,7 +126,7 @@ function PlanItemStatus({
             onClick={onToggle}
             className="gap-1"
           >
-            已复诊 {item.followUpCount} 次
+            已复诊{item.followUpCount}次
             {open ? (
               <ChevronUp className="size-4" />
             ) : (
@@ -142,7 +141,7 @@ function PlanItemStatus({
       )}{" "}
       {item.doneDate ? (
         <Badge variant="secondary" className="h-auto text-sm">
-          已完成 {item.doneDate}
+          已完成{item.doneDate}
         </Badge>
       ) : (
         <Button type="button" variant="outline" onClick={onWriteReturn}>
@@ -236,89 +235,122 @@ function PlanFollowUps({
     return {
       record: r,
       treatment: matched.length || !r.treatment.length ? matched : r.treatment,
-      completedCount: r.planLinks.filter(
-        (l) => l.planItemId === planItemId && l.completes,
-      ).length,
     };
   });
   if (!rows.length) return null;
   return (
-    <div className="flex flex-col rounded-lg bg-muted/50 px-4">
-      {rows.map(({ record: r, treatment, completedCount }, index) => (
-        <React.Fragment key={r.id}>
-          <div className="grid grid-cols-[6rem_1fr_auto_auto_auto] items-center gap-4 py-2">
-            <div className="text-primary tabular-nums">
-              <div>{r.visitDate}</div>
-              {r.doctor ? (
-                <div className="text-muted-foreground">医生：{r.doctor}</div>
-              ) : null}
-              {r.nurse ? (
-                <div className="text-muted-foreground">
-                  配台：{formatStaffNames(r.nurse)}
-                </div>
-              ) : null}
-            </div>
-            <div className="flex min-w-0 flex-col gap-2">
-              {treatment.length ? (
+    <div className="flex flex-col md:-ml-[5.5rem]">
+      {rows.map(({ record: r, treatment }, index) => {
+        const fields: {
+          key: string;
+          label: string;
+          content: React.ReactNode;
+          indent?: boolean;
+        }[] = [
+          {
+            key: "treatment",
+            label: "处置",
+            content: treatment.length ? (
+              <div className="md:ml-[10.5rem]">
                 <ToothEntriesView entries={treatment} />
-              ) : (
-                <span className="text-muted-foreground">无处置</span>
-              )}
-              {expanded && r.advice ? (
-                <div className="whitespace-pre-wrap">
-                  <span className="text-muted-foreground">医嘱：</span>
-                  {r.advice}
-                </div>
-              ) : null}
-              {r.remark ? (
-                <div className="whitespace-pre-wrap">
-                  <span className="text-muted-foreground">备注：</span>
-                  {r.remark}
-                </div>
-              ) : null}
-              {expanded && r.images.length ? (
-                <div className="flex flex-col gap-2">
-                  <span className="text-muted-foreground">相关影像</span>
-                  <MedicalRecordRelatedImagesView
-                    images={r.images}
-                    visits={visits}
-                    onChanged={onImagesChanged}
-                  />
-                </div>
-              ) : null}
-            </div>
-            {completedCount ? (
-              <Badge variant="secondary" className="h-auto text-sm">
-                完成 {completedCount} 行
-              </Badge>
+              </div>
             ) : (
-              <span className="block" />
-            )}
-            {r.visitId != null && chargeByVisit.has(r.visitId) ? (
-              <ChargeSummary charge={chargeByVisit.get(r.visitId)!} />
-            ) : (
-              <span className="block" />
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onEdit(r)}
-              >
-                编辑
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onDelete(r)}
-              >
-                删除
-              </Button>
+              <span className="text-muted-foreground">无处置</span>
+            ),
+          },
+        ];
+        if (expanded && r.advice) {
+          fields.push({
+            key: "advice",
+            label: "医嘱",
+            content: <span className="whitespace-pre-wrap">{r.advice}</span>,
+            indent: true,
+          });
+        }
+        if (r.remark) {
+          fields.push({
+            key: "remark",
+            label: "备注",
+            content: <span className="whitespace-pre-wrap">{r.remark}</span>,
+            indent: true,
+          });
+        }
+        if (expanded && r.images.length) {
+          fields.push({
+            key: "images",
+            label: "相关影像",
+            content: (
+              <MedicalRecordRelatedImagesView
+                images={r.images}
+                visits={visits}
+                onChanged={onImagesChanged}
+              />
+            ),
+          });
+        }
+        return (
+          <React.Fragment key={r.id}>
+            <div className="flex flex-col gap-2 py-2">
+              <div className="flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-center md:justify-between">
+                <div className="flex flex-wrap items-center gap-2 text-sm tabular-nums md:shrink-0 md:flex-nowrap md:whitespace-nowrap">
+                  <time dateTime={r.visitDate} className="text-primary">
+                    {recordDateLabel(r)}
+                  </time>{" "}
+                  {r.doctor ? (
+                    <span className="text-muted-foreground">
+                      医生:{r.doctor}
+                    </span>
+                  ) : null}
+                  {r.nurse ? (
+                    <span className="text-muted-foreground">
+                      配台:{formatStaffNames(r.nurse)}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap">
+                  {r.visitId != null && chargeByVisit.has(r.visitId) ? (
+                    <ChargeSummary charge={chargeByVisit.get(r.visitId)!} />
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onEdit(r)}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onDelete(r)}
+                  >
+                    删除
+                  </Button>
+                </div>
+              </div>
+              <div className="flex flex-col">
+                {fields.map((field, fieldIndex) => (
+                  <React.Fragment key={field.key}>
+                    <div className="grid grid-cols-1 items-start gap-2 py-2 first:pt-0 last:pb-0 md:grid-cols-[5rem_1fr]">
+                      <span className="text-muted-foreground">
+                        {field.label}
+                      </span>
+                      <div
+                        className={
+                          field.indent ? "min-w-0 md:ml-[21rem]" : "min-w-0"
+                        }
+                      >
+                        {field.content}
+                      </div>
+                    </div>
+                    {fieldIndex < fields.length - 1 ? <Separator /> : null}
+                  </React.Fragment>
+                ))}
+              </div>
             </div>
-          </div>
-          {index < rows.length - 1 ? <Separator /> : null}
-        </React.Fragment>
-      ))}
+            {index < rows.length - 1 ? <Separator /> : null}
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -379,6 +411,7 @@ function RecordBody({
         content = (
           <ToothEntriesView
             entries={record.treatmentPlan}
+            hideGroupTeethOnNarrow
             hideText
             renderExtra={(index) => {
               const item = record.treatmentPlan[index];
@@ -420,10 +453,20 @@ function RecordBody({
       }
     } else if (isEntryField(field)) {
       if (record[field].length) {
-        content = <ToothEntriesView entries={record[field]} />;
+        content = (
+          <div
+            className={field === "treatment" ? "md:ml-[10.5rem]" : undefined}
+          >
+            <ToothEntriesView entries={record[field]} />
+          </div>
+        );
       }
     } else if (record[field]) {
-      content = <span className="whitespace-pre-wrap">{record[field]}</span>;
+      content = (
+        <span className="block whitespace-pre-wrap md:ml-[21rem]">
+          {record[field]}
+        </span>
+      );
     }
     if (content) {
       rows.push({
@@ -440,7 +483,7 @@ function RecordBody({
     <div className="flex flex-col">
       {rows.map((row, index) => (
         <React.Fragment key={row.key}>
-          <div className="grid grid-cols-[5rem_1fr] items-start gap-2 py-2 first:pt-0 last:pb-0">
+          <div className="grid grid-cols-1 items-start gap-2 py-2 first:pt-0 last:pb-0 md:grid-cols-[5rem_1fr]">
             <span className="text-muted-foreground">{row.label}</span>
             <div className="min-w-0">{row.content}</div>
           </div>
@@ -462,15 +505,11 @@ function planProgress(record: MedicalRecord): string | null {
   if (status === "none") return null;
   if (status === "done") return "治疗完成";
   const { done, total } = planLineProgress(record.treatmentPlan);
-  return `治疗进度 ${done}/${total}`;
+  return `治疗进度${done}/${total}`;
 }
 
-function recordDateLabel(
-  record: Pick<MedicalRecord, "visitDate" | "visitTime">,
-): string {
-  return record.visitTime
-    ? `${record.visitDate} ${record.visitTime}`
-    : record.visitDate;
+function recordDateLabel(record: Pick<MedicalRecord, "visitDate">): string {
+  return record.visitDate.replace(/-/g, "/");
 }
 
 export function PatientRecordsTab({
@@ -738,8 +777,8 @@ export function PatientRecordsTab({
   }
 
   return (
-    <Card>
-      <CardHeader className="space-y-0">
+    <div className="flex flex-col gap-4 text-sm">
+      <div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
@@ -770,75 +809,71 @@ export function PatientRecordsTab({
             新建病历
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="relative flex flex-col gap-4">
+      </div>
+      <div className="relative flex flex-col gap-4">
         {!loading && !timeline.length ? (
           <div className="py-8 text-center text-muted-foreground">暂无病历</div>
         ) : null}
-        <ScrollArea scrollbars="horizontal" className="w-full max-w-full">
-          <div className="flex min-w-[56rem] flex-col print:min-w-0">
-            {timeline.map((record) => {
-              const isOpen = expanded.has(record.id);
-              const courseOrder =
-                record.visitId != null
-                  ? (courseOrderByVisit.get(record.visitId) ?? null)
-                  : null;
-              const quotedTotal = isFirstType(record)
-                ? courseQuotedTotal(record)
-                : 0;
-              return (
-                <div
-                  key={record.id}
-                  className="grid grid-cols-[1fr] pb-4 last:pb-0"
-                >
-                  <div className="flex flex-col gap-2 rounded-lg border p-4">
+        <div className="flex flex-col">
+          {timeline.map((record) => {
+            const isOpen = expanded.has(record.id);
+            const courseOrder =
+              record.visitId != null
+                ? (courseOrderByVisit.get(record.visitId) ?? null)
+                : null;
+            const quotedTotal = isFirstType(record)
+              ? courseQuotedTotal(record)
+              : 0;
+            return (
+              <div
+                key={record.id}
+                className="grid grid-cols-[1fr] pb-4 last:pb-0"
+              >
+                <Card>
+                  <CardContent className="flex flex-col gap-2">
                     <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap">
                       <time
-                        dateTime={
-                          record.visitTime
-                            ? `${record.visitDate}T${record.visitTime}`
-                            : record.visitDate
-                        }
+                        dateTime={record.visitDate}
                         className="text-sm font-medium text-primary tabular-nums"
                       >
                         {recordDateLabel(record)}
                       </time>{" "}
+                      {record.doctor ? (
+                        <span className="text-sm text-muted-foreground">
+                          医生:{record.doctor}
+                        </span>
+                      ) : null}{" "}
                       <span className="text-sm font-medium">
                         {medicalRecordTypeLabel(record.type)}
                       </span>
                     </div>
-                    <div className="flex flex-nowrap items-center justify-between gap-2">
-                      <div className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap">
+                    <div className="flex flex-col gap-2 md:flex-row md:flex-nowrap md:items-center md:justify-between">
+                      <div className="flex flex-wrap items-center gap-2 whitespace-normal md:shrink-0 md:flex-nowrap md:whitespace-nowrap">
                         {planProgress(record) ? (
-                          <span className="flex h-8 items-center text-sm font-medium">
+                          <span className="flex h-5 items-center text-sm font-medium">
                             {planProgress(record)}
                           </span>
                         ) : null}
-                        {record.doctor ? (
-                          <span className="flex h-8 items-center text-muted-foreground">
-                            医生：{record.doctor}
-                          </span>
-                        ) : null}
                         {record.nurse ? (
-                          <span className="flex h-8 items-center text-muted-foreground">
-                            配台：{formatStaffNames(record.nurse)}
+                          <span className="flex h-5 items-center text-muted-foreground">
+                            配台:{formatStaffNames(record.nurse)}
                           </span>
                         ) : null}
                         {courseOrder ? (
                           <CourseChargeSummary order={courseOrder} />
                         ) : null}
                         {courseOrder?.planDirty ? (
-                          <span className="flex h-8 items-center text-sm font-medium whitespace-nowrap text-amber-700">
+                          <span className="flex h-5 items-center text-sm font-medium whitespace-nowrap text-amber-700">
                             计划已修改，待同步
                           </span>
                         ) : null}
                         {!courseOrder && quotedTotal > 0 ? (
-                          <span className="flex h-8 items-center text-muted-foreground tabular-nums">
-                            治疗报价：{formatChargeAmount(quotedTotal)}
+                          <span className="flex h-5 items-center text-muted-foreground tabular-nums">
+                            治疗报价:{formatChargeAmount(quotedTotal)}
                           </span>
                         ) : null}
                       </div>
-                      <div className="flex shrink-0 flex-nowrap items-center justify-end gap-2">
+                      <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-nowrap md:justify-end">
                         <Button
                           type="button"
                           variant="secondary"
@@ -956,18 +991,18 @@ export function PatientRecordsTab({
                       onEditRecord={editRecord}
                       onDeleteRecord={setDeleting}
                     />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </ScrollArea>
+                  </CardContent>
+                </Card>
+              </div>
+            );
+          })}
+        </div>
         {loading ? (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/50">
             <Spinner className="size-8 opacity-60" />
           </div>
         ) : null}
-      </CardContent>
+      </div>
 
       <AlertDialog
         open={deleting != null}
@@ -1026,6 +1061,6 @@ export function PatientRecordsTab({
         visits={visits}
         onSaved={load}
       />
-    </Card>
+    </div>
   );
 }

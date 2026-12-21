@@ -101,7 +101,7 @@ export const MEDICAL_RECORD_PRINT_STYLE = `
 function MetaItem({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      {label}：{value || "\u00a0"}
+      {label}:{value || "\u00a0"}
     </div>
   );
 }
@@ -182,14 +182,14 @@ export function MedicalRecordPrintView({
 
       {courseCharge ? (
         <div className="mr-print-charge">
-          <span>治疗应收：{formatChargeAmount(courseCharge.receivable)}</span>
-          <span>已收：{formatChargeAmount(courseCharge.paid)}</span>
+          <span>应收:{formatChargeAmount(courseCharge.receivable)}</span>
+          <span>已收:{formatChargeAmount(courseCharge.paid)}</span>
           <span
             className={
               courseCharge.owed > 0 ? "mr-print-charge-owed" : undefined
             }
           >
-            欠费：{formatChargeAmount(courseCharge.owed)}
+            欠费:{formatChargeAmount(courseCharge.owed)}
           </span>
         </div>
       ) : null}
@@ -197,11 +197,11 @@ export function MedicalRecordPrintView({
       <hr className="mr-print-rule" />
       <div className="mr-print-footer">
         <div className="mr-print-footer-left">
-          <div>诊所电话：{CLINIC_PRINT.phone}</div>
-          <div>诊所地址：{CLINIC_PRINT.address}</div>
-          <div>医生签名：____________</div>
+          <div>诊所电话:{CLINIC_PRINT.phone}</div>
+          <div>诊所地址:{CLINIC_PRINT.address}</div>
+          <div>医生签名:____________</div>
         </div>
-        <div>打印日期：{printedAt}</div>
+        <div>打印日期:{printedAt}</div>
       </div>
     </div>
   );

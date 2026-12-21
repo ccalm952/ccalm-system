@@ -284,7 +284,7 @@ export function MedicalRecordEditor({
     if (line.doneDate && !doneHere) {
       return (
         <Badge variant="secondary" className="h-auto text-sm">
-          已完成 {line.doneDate}
+          已完成{line.doneDate}
         </Badge>
       );
     }

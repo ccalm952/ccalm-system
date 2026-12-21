@@ -126,8 +126,7 @@ export function PlanLineQuoteInputs({
       ) : null}
       {hasDiscount && effectiveUnit != null && amount != null ? (
         <span className="shrink-0 text-primary tabular-nums">
-          折后 {formatChargeAmount(effectiveUnit)} × {quantity} ={" "}
-          {formatChargeAmount(amount)}
+          {`折后${formatChargeAmount(effectiveUnit)}×${quantity}=${formatChargeAmount(amount)}`}
         </span>
       ) : null}
     </div>
@@ -143,7 +142,7 @@ export function PlanQuoteView({
 }) {
   if (!item.lines.length) return null;
   return (
-    <div className="flex flex-col gap-1 text-muted-foreground">
+    <div className="flex flex-col gap-2 text-muted-foreground">
       {item.lines.map((line, i) => {
         const lineAmount = planLineAmount(line, item.teeth);
         const qty = planLineQuantity(line, item.teeth);
@@ -153,9 +152,9 @@ export function PlanQuoteView({
         return (
           <span
             key={line.id ?? i}
-            className="flex flex-wrap items-center gap-2 tabular-nums"
+            className="flex flex-col gap-2 tabular-nums md:flex-row md:flex-wrap md:items-center"
           >
-            <span className="flex w-40 max-w-full shrink-0 items-center justify-center">
+            <span className="flex min-h-10 w-40 max-w-full shrink-0 items-center justify-center self-center">
               {line.teeth.trim() ? (
                 <ToothPositionField
                   plain
@@ -165,30 +164,32 @@ export function PlanQuoteView({
                 />
               ) : null}
             </span>
-            <span className="text-foreground">{line.name}</span>
-            {line.unitPrice == null || listAmount == null ? (
-              <span>未报价</span>
-            ) : (
-              <>
-                <span>
-                  {formatChargeAmount(line.unitPrice)} × {qty} ={" "}
-                  {formatChargeAmount(listAmount)}
-                </span>
-                {hasDiscount && effectiveUnit != null && lineAmount != null ? (
-                  <span className="text-primary">
-                    折后 {formatChargeAmount(effectiveUnit)} × {qty} ={" "}
-                    {formatChargeAmount(lineAmount)}
+            <span className="flex max-w-full min-w-0 flex-wrap items-center gap-2 md:flex-1">
+              <span className="text-foreground">{line.name}</span>
+              {line.unitPrice == null || listAmount == null ? (
+                <span>未报价</span>
+              ) : (
+                <>
+                  <span>
+                    {`${formatChargeAmount(line.unitPrice)}×${qty}=${formatChargeAmount(listAmount)}`}
                   </span>
-                ) : null}
-              </>
-            )}
-            {line.remark?.trim() ? (
-              <span className="text-foreground">{line.remark.trim()}</span>
-            ) : null}
-            {line.doneDate && !renderLineExtra ? (
-              <span className="text-foreground">已完成 {line.doneDate}</span>
-            ) : null}
-            {renderLineExtra?.(line, i)}
+                  {hasDiscount &&
+                  effectiveUnit != null &&
+                  lineAmount != null ? (
+                    <span className="text-primary">
+                      {`折后${formatChargeAmount(effectiveUnit)}×${qty}=${formatChargeAmount(lineAmount)}`}
+                    </span>
+                  ) : null}
+                </>
+              )}
+              {line.remark?.trim() ? (
+                <span className="text-foreground">{line.remark.trim()}</span>
+              ) : null}
+              {line.doneDate && !renderLineExtra ? (
+                <span className="text-foreground">已完成{line.doneDate}</span>
+              ) : null}
+              {renderLineExtra?.(line, i)}
+            </span>
           </span>
         );
       })}

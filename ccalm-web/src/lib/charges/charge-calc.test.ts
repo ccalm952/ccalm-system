@@ -4,6 +4,7 @@ import {
   chargeItemAmount,
   chargeState,
   formatChargeAmount,
+  formatMoney,
   sumMoney,
 } from "./charge-calc";
 
@@ -24,7 +25,13 @@ describe("charge-calc", () => {
   });
 
   it("病历收费金额不带小数", () => {
-    expect(formatChargeAmount(4800)).toBe("4,800");
+    expect(formatChargeAmount(4800)).toBe("4800");
+    expect(formatChargeAmount(130000)).toBe("130000");
     expect(formatChargeAmount(0)).toBe("0");
+  });
+
+  it("金额不显示千分位分隔符", () => {
+    expect(formatMoney(130000)).toBe("130000.00");
+    expect(formatMoney(1234.5)).toBe("1234.50");
   });
 });

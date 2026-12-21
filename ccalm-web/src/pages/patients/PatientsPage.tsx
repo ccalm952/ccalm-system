@@ -206,7 +206,7 @@ export function PatientsPage() {
               <InputGroupInput
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="姓名 / 手机 / 病历号"
+                placeholder="姓名/手机/病历号"
               />
             </InputGroup>
             <Button type="button" variant="outline" onClick={openCreate}>
