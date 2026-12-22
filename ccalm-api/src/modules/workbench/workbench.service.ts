@@ -81,7 +81,7 @@ export class WorkbenchService {
                 { lines: { none: {} } },
                 {
                   lines: {
-                    some: { followUps: { none: { completes: true } } },
+                    some: { completions: { none: {} } },
                   },
                 },
               ],
@@ -97,9 +97,8 @@ export class WorkbenchService {
                 orderBy: { sort: "asc" },
                 select: {
                   name: true,
-                  followUps: {
+                  completions: {
                     select: {
-                      completes: true,
                       record: { select: { visitDate: true } },
                     },
                   },
@@ -169,9 +168,9 @@ export class WorkbenchService {
           const lines = i.lines.map((line) => ({
             name: line.name,
             doneDate: planItemDoneDate(
-              line.followUps.map((f) => ({
-                visitDate: f.record.visitDate,
-                completes: f.completes,
+              line.completions.map((completion) => ({
+                visitDate: completion.record.visitDate,
+                completes: true,
               })),
             ),
           }));

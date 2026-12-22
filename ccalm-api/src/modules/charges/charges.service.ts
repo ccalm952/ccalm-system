@@ -393,16 +393,16 @@ export class ChargesService {
     const follow = await this.prisma.medicalRecord.findFirst({
       where: { visitId, type: { in: ["return", "orthoReturn"] } },
       include: {
-        planLinks: {
+        planItemVisits: {
           include: {
-            planLine: { select: { planItem: { select: { recordId: true } } } },
+            planItem: { select: { recordId: true } },
           },
-          orderBy: { planLine: { sort: "asc" } },
+          orderBy: { planItemId: "asc" },
         },
       },
       orderBy: { id: "asc" },
     });
-    const recordId = follow?.planLinks[0]?.planLine.planItem.recordId;
+    const recordId = follow?.planItemVisits[0]?.planItem.recordId;
     if (!recordId) return null;
     return this.prisma.medicalRecord.findUnique({
       where: { id: recordId },
