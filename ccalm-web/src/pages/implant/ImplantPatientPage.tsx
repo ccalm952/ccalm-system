@@ -299,7 +299,7 @@ export function ImplantPatientPage() {
         header: "年龄",
         cell: ({ row }) => {
           const a = row.original.age;
-          return a ? `${a} 岁` : "-";
+          return a ? `${a}岁` : "-";
         },
       },
       {
