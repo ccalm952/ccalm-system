@@ -364,13 +364,10 @@ export class EkqyImportService {
         const planItem = createdRecords
           .flatMap((item) => item.record.planItems)
           .find((p) => p.id === link.planItemId);
-        if (!planItem?.lines.length) continue;
-        await tx.planItemFollowUp.createMany({
-          data: planItem.lines.map((line) => ({
-            recordId: host.record.id,
-            planLineId: line.id,
-            completes: false,
-          })),
+        if (!planItem) continue;
+        await tx.planItemVisit.createMany({
+          data: [{ recordId: host.record.id, planItemId: planItem.id }],
+          skipDuplicates: true,
         });
       }
 

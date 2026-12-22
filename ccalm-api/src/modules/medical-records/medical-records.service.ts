@@ -21,14 +21,13 @@ import {
   isReturnRecordType,
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordType,
+  normalizeIds,
   normalizePlanItems,
-  normalizePlanLinks,
   normalizeToothEntries,
   pickRecordContent,
   planGroupLabel,
   type PlanItemInput,
   planItemDoneDate,
-  type PlanLinkInput,
 } from "./record-rules";
 import { normalizeRecordImageIds } from "./record-images";
 
@@ -40,13 +39,13 @@ const RECORD_INCLUDE = {
   planItems: {
     orderBy: { sort: "asc" },
     include: {
+      visits: { select: { recordId: true } },
       lines: {
         orderBy: { sort: "asc" },
         include: {
-          followUps: {
+          completions: {
             select: {
               recordId: true,
-              completes: true,
               record: { select: { visitDate: true } },
             },
           },
@@ -54,13 +53,13 @@ const RECORD_INCLUDE = {
       },
     },
   },
-  planLinks: {
-    include: {
-      planLine: {
-        include: { planItem: { select: { id: true, teeth: true } } },
-      },
-    },
-    orderBy: { planLine: { sort: "asc" } },
+  planItemVisits: {
+    select: { planItemId: true },
+    orderBy: { planItemId: "asc" },
+  },
+  planLineCompletions: {
+    select: { planLineId: true },
+    orderBy: { planLineId: "asc" },
   },
 } satisfies Prisma.MedicalRecordInclude;
 
@@ -95,21 +94,19 @@ function mapRecord(r: RecordWithPlan) {
         discountPercent: line.discountPercent,
         remark: line.remark,
         // 初诊自己的处置关联不算复诊次数
-        followUpCount: line.followUps.filter((f) => f.recordId !== i.recordId)
+        followUpCount: i.visits.filter((visit) => visit.recordId !== i.recordId)
           .length,
         doneDate: planItemDoneDate(
-          line.followUps.map((f) => ({
-            visitDate: f.record.visitDate,
-            completes: f.completes,
+          line.completions.map((completion) => ({
+            visitDate: completion.record.visitDate,
+            completes: true,
           })),
         ),
       }));
       const returnIds = new Set(
-        i.lines.flatMap((line) =>
-          line.followUps
-            .filter((f) => f.recordId !== i.recordId)
-            .map((f) => f.recordId),
-        ),
+        i.visits
+          .filter((visit) => visit.recordId !== i.recordId)
+          .map((visit) => visit.recordId),
       );
       const doneDates = lines
         .map((line) => line.doneDate)
@@ -144,13 +141,10 @@ function mapRecord(r: RecordWithPlan) {
       remark: link.image.remark,
       createdAt: link.image.createdAt.toISOString(),
     })),
-    planLinks: r.planLinks.map((l) => ({
-      planLineId: l.planLineId,
-      planItemId: l.planLine.planItem.id,
-      teeth: l.planLine.teeth || l.planLine.planItem.teeth,
-      text: l.planLine.name,
-      completes: l.completes,
-    })),
+    planItemIds: r.planItemVisits.map((visit) => visit.planItemId),
+    completedPlanLineIds: r.planLineCompletions.map(
+      (completion) => completion.planLineId,
+    ),
     updatedAt: r.updatedAt.toISOString(),
   };
 }
@@ -298,89 +292,126 @@ export class MedicalRecordsService {
     });
   }
 
-  /** 复诊 / 正畸复诊必须关联同一份初诊的治疗计划行；历史未挂钩的正畸复诊合并前仍可保存 */
-  private async resolvePlanLinks(
+  /** 复诊归属同一份初诊的治疗计划组；允许独立复诊，不强制关联 */
+  private async resolvePlanItemIds(
     tx: Prisma.TransactionClient,
     dto: SaveMedicalRecordDto,
     existing: MedicalRecord | null,
-  ): Promise<PlanLinkInput[]> {
+  ): Promise<number[]> {
     if (!isReturnRecordType(dto.type)) return [];
-    const existingLinks = existing
-      ? await tx.planItemFollowUp.findMany({
-          where: { recordId: existing.id },
-          select: { planLineId: true, completes: true },
-        })
+    const existingIds = existing
+      ? (
+          await tx.planItemVisit.findMany({
+            where: { recordId: existing.id },
+            select: { planItemId: true },
+          })
+        ).map((visit) => visit.planItemId)
       : [];
-    const links =
-      dto.planLinks !== undefined
-        ? normalizePlanLinks(
-            dto.planLinks
-              .filter((l) => l.planLineId != null)
-              .map((l) => ({
-                planLineId: l.planLineId as number,
-                completes: l.completes,
-              })),
-          )
-        : existingLinks;
-    if (!links.length) {
-      if (existing?.type === "orthoReturn" && existingLinks.length === 0) {
-        return [];
-      }
-      throw new BadRequestException("请至少勾选一行治疗计划");
-    }
-    const lines = await tx.treatmentPlanLine.findMany({
-      where: { id: { in: links.map((l) => l.planLineId) } },
-      include: {
-        planItem: { include: { record: { select: { patientId: true } } } },
-      },
+    const ids = normalizeIds(
+      dto.planItemIds !== undefined ? dto.planItemIds : existingIds,
+    );
+    if (!ids.length) return [];
+    const items = await tx.treatmentPlanItem.findMany({
+      where: { id: { in: ids } },
+      include: { record: { select: { patientId: true, type: true } } },
     });
     if (
-      lines.length !== links.length ||
-      lines.some((l) => l.planItem.record.patientId !== dto.patientId)
+      items.length !== ids.length ||
+      items.some(
+        (item) =>
+          item.record.patientId !== dto.patientId ||
+          !["first", "orthoFirst"].includes(item.record.type),
+      )
     ) {
       throw new BadRequestException("关联的治疗计划不存在");
     }
-    if (new Set(lines.map((l) => l.planItem.recordId)).size > 1) {
+    if (new Set(items.map((item) => item.recordId)).size > 1) {
       throw new BadRequestException("只能关联同一份初诊的治疗计划");
     }
-    return links;
+    return ids;
   }
 
-  /** 初诊：计划行刚创建还没有 id，按提交顺序的下标转成 id */
-  private async resolveIndexPlanLinks(
+  /** 解析本次标记完成的计划明细；初诊新建行按提交下标映射，复诊仅允许本复诊归属计划组下的明细 */
+  private async resolveLineCompletionIds(
     tx: Prisma.TransactionClient,
-    recordId: number,
     dto: SaveMedicalRecordDto,
-  ): Promise<PlanLinkInput[]> {
-    const links = dto.planLinks ?? [];
-    if (!links.length) return [];
-    const items = await tx.treatmentPlanItem.findMany({
-      where: { recordId },
-      orderBy: { sort: "asc" },
-      include: { lines: { orderBy: { sort: "asc" }, select: { id: true } } },
-    });
-    const lines = items.flatMap((i) => i.lines);
-    const out: PlanLinkInput[] = [];
-    for (const link of links) {
-      // 明细行被删/顺序变化时忽略这条关联，避免整份病历保存失败
-      const index =
-        link.planLineId != null
-          ? lines.findIndex((l) => l.id === link.planLineId)
-          : (link.planLineIndex ?? -1);
-      if (index < 0 || index >= lines.length) continue;
-      out.push({ planLineId: lines[index].id, completes: link.completes });
+    recordId: number | null,
+    existing: MedicalRecord | null,
+    planItemIds: number[],
+  ): Promise<number[]> {
+    if (dto.completedPlanLines === undefined && existing) {
+      const rows = await tx.planLineCompletion.findMany({
+        where: { recordId: existing.id },
+        select: { planLineId: true },
+      });
+      return rows.map((row) => row.planLineId);
     }
-    return out;
+    const entries = dto.completedPlanLines ?? [];
+    if (!entries.length) return [];
+    if (dto.type === "first" || dto.type === "orthoFirst") {
+      if (recordId == null) return [];
+      const items = await tx.treatmentPlanItem.findMany({
+        where: { recordId },
+        orderBy: { sort: "asc" },
+        include: {
+          lines: { orderBy: { sort: "asc" }, select: { id: true } },
+        },
+      });
+      const lines = items.flatMap((item) => item.lines);
+      const out: number[] = [];
+      for (const entry of entries) {
+        // 明细行被删或顺序变化时忽略这条完成标记，避免整份病历保存失败
+        const index =
+          entry.planLineId != null
+            ? lines.findIndex((line) => line.id === entry.planLineId)
+            : (entry.planLineIndex ?? -1);
+        if (index < 0 || index >= lines.length) continue;
+        out.push(lines[index].id);
+      }
+      return normalizeIds(out);
+    }
+    if (!isReturnRecordType(dto.type)) return [];
+    const lineIds = normalizeIds(
+      entries
+        .map((entry) => entry.planLineId)
+        .filter((id): id is number => id != null),
+    );
+    if (!lineIds.length) return [];
+    const lines = await tx.treatmentPlanLine.findMany({
+      where: { id: { in: lineIds } },
+      select: { id: true, planItemId: true },
+    });
+    if (
+      lines.length !== lineIds.length ||
+      lines.some((line) => !planItemIds.includes(line.planItemId))
+    ) {
+      throw new BadRequestException("完成标记的治疗计划明细不存在");
+    }
+    return lineIds;
   }
-  private async writePlanLinks(
+
+  private async writePlanItemVisits(
     tx: Prisma.TransactionClient,
     recordId: number,
-    links: PlanLinkInput[],
+    planItemIds: number[],
   ) {
-    await tx.planItemFollowUp.deleteMany({ where: { recordId } });
-    if (links.length) {
-      await tx.planItemFollowUp.createMany({
-        data: links.map((l) => ({ recordId, ...l })),
+    await tx.planItemVisit.deleteMany({ where: { recordId } });
+    if (planItemIds.length) {
+      await tx.planItemVisit.createMany({
+        data: planItemIds.map((planItemId) => ({ recordId, planItemId })),
+      });
+    }
+  }
+
+  private async writePlanLineCompletions(
+    tx: Prisma.TransactionClient,
+    recordId: number,
+    planLineIds: number[],
+  ) {
+    await tx.planLineCompletion.deleteMany({ where: { recordId } });
+    if (planLineIds.length) {
+      await tx.planLineCompletion.createMany({
+        data: planLineIds.map((planLineId) => ({ recordId, planLineId })),
       });
     }
   }
@@ -553,7 +584,7 @@ export class MedicalRecordsService {
     if (!patient) throw new NotFoundException("患者不存在");
     const { data, planItems } = this.toData(dto);
     const record = await this.prisma.$transaction(async (tx) => {
-      const links = await this.resolvePlanLinks(tx, dto, null);
+      const planItemIds = await this.resolvePlanItemIds(tx, dto, null);
       const visitId = await this.resolveVisitId(tx, dto, data.doctor);
       await this.syncVisit(tx, visitId, data.doctor, data.visitTime);
       await this.syncOrthodontics(tx, dto.patientId, dto.type, data.visitDate);
@@ -561,10 +592,15 @@ export class MedicalRecordsService {
         data: { patientId: dto.patientId, visitId, ...data },
       });
       await this.syncPlanItems(tx, created.id, planItems);
-      const planLinkRows = isReturnRecordType(dto.type)
-        ? links
-        : await this.resolveIndexPlanLinks(tx, created.id, dto);
-      await this.writePlanLinks(tx, created.id, planLinkRows);
+      const completedLineIds = await this.resolveLineCompletionIds(
+        tx,
+        dto,
+        created.id,
+        null,
+        planItemIds,
+      );
+      await this.writePlanItemVisits(tx, created.id, planItemIds);
+      await this.writePlanLineCompletions(tx, created.id, completedLineIds);
       await this.syncRecordImages(
         tx,
         created.id,
@@ -591,7 +627,7 @@ export class MedicalRecordsService {
     }
     const { data, planItems } = this.toData(dto);
     const record = await this.prisma.$transaction(async (tx) => {
-      const links = await this.resolvePlanLinks(tx, dto, existing);
+      const planItemIds = await this.resolvePlanItemIds(tx, dto, existing);
       const visitId = await this.resolveVisitId(tx, dto, data.doctor);
       await this.syncVisit(tx, visitId, data.doctor, data.visitTime);
       await this.syncOrthodontics(tx, dto.patientId, dto.type, data.visitDate);
@@ -600,10 +636,15 @@ export class MedicalRecordsService {
         data: { visitId, ...data },
       });
       await this.syncPlanItems(tx, id, planItems);
-      const planLinkRows = isReturnRecordType(dto.type)
-        ? links
-        : await this.resolveIndexPlanLinks(tx, id, dto);
-      await this.writePlanLinks(tx, id, planLinkRows);
+      const completedLineIds = await this.resolveLineCompletionIds(
+        tx,
+        dto,
+        id,
+        existing,
+        planItemIds,
+      );
+      await this.writePlanItemVisits(tx, id, planItemIds);
+      await this.writePlanLineCompletions(tx, id, completedLineIds);
       await this.syncRecordImages(tx, id, dto.patientId, dto.imageIds);
       const saved = await tx.medicalRecord.findUniqueOrThrow({
         where: { id },

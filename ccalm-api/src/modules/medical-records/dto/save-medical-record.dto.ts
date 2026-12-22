@@ -89,7 +89,7 @@ export class PlanItemDto {
   lines!: PlanLineDto[];
 }
 
-export class PlanLinkDto {
+export class PlanLineCompletionDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -100,9 +100,6 @@ export class PlanLinkDto {
   @Type(() => Number)
   @IsInt()
   planLineIndex?: number;
-
-  @IsBoolean()
-  completes!: boolean;
 }
 
 export class LabImpressionDto {
@@ -194,12 +191,18 @@ export class SaveMedicalRecordDto {
   @Type(() => PlanItemDto)
   treatmentPlan?: PlanItemDto[];
 
-  /** 复诊病历本次处理的治疗计划行 */
+  /** 复诊病历关联的治疗计划组 */
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  planItemIds?: number[];
+
+  /** 本病历标记完成的治疗计划明细行 */
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => PlanLinkDto)
-  planLinks?: PlanLinkDto[];
+  @Type(() => PlanLineCompletionDto)
+  completedPlanLines?: PlanLineCompletionDto[];
 
   @IsArray()
   @ValidateNested({ each: true })

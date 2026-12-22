@@ -312,7 +312,7 @@ model Appointment {
   /// booking 正常预约 | pending 待定 | walk_in 直接写病历 | orthodontics 正畸就诊
   source        String        @default("booking")
   /// 种植就诊的牙位快照（FDI，来自 ImplantTooth）；工作台内容列十字展示用
-  implantTeeth String[]      @default([])
+  implantTeeth  String[]      @default([])
   /// 创建人 User.id
   createdById   String?
   /// 失约原因
@@ -369,36 +369,38 @@ model AppointmentItem {
 
 /// 电子病历；口腔检查/诊断/治疗计划/处置为 [{ teeth, text }] 牙位条目
 model MedicalRecord {
-  id             Int                 @id @default(autoincrement())
-  patientId      Int
-  patient        Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  visitId        Int?
-  visit          PatientVisit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  id                  Int                  @id @default(autoincrement())
+  patientId           Int
+  patient             Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  visitId             Int?
+  visit               PatientVisit?        @relation(fields: [visitId], references: [id], onDelete: SetNull)
   /// first 初诊 | return 复诊 | orthoFirst 正畸初诊 | orthoReturn 正畸复诊
-  type           String
-  visitDate      String
-  visitTime      String              @default("")
-  doctor         String              @default("")
+  type                String
+  visitDate           String
+  visitTime           String               @default("")
+  doctor              String               @default("")
   /// 配台护士（可选，仅用于追溯）
-  nurse          String              @default("")
-  chiefComplaint String              @default("")
-  presentIllness String              @default("")
-  pastHistory    String              @default("")
-  oralExam       Json                @default("[]")
-  auxiliaryExam  String              @default("")
-  diagnosis      Json                @default("[]")
-  treatment      Json                @default("[]")
-  advice         String              @default("")
-  remark         String              @default("")
+  nurse               String               @default("")
+  chiefComplaint      String               @default("")
+  presentIllness      String               @default("")
+  pastHistory         String               @default("")
+  oralExam            Json                 @default("[]")
+  auxiliaryExam       String               @default("")
+  diagnosis           Json                 @default("[]")
+  treatment           Json                 @default("[]")
+  advice              String               @default("")
+  remark              String               @default("")
   /// 初诊病历的治疗计划，每行一个待完成项目
-  planItems      TreatmentPlanItem[] @relation("PlanItems")
-  /// 复诊病历本次处理的治疗计划行
-  planLinks      PlanItemFollowUp[]
+  planItems           TreatmentPlanItem[]  @relation("PlanItems")
+  /// 复诊病历关联的治疗计划组
+  planItemVisits      PlanItemVisit[]
+  /// 本病历标记完成的治疗计划明细行
+  planLineCompletions PlanLineCompletion[]
   /// 以该病历为取模来源的加工件
-  labCases       LabCase[]           @relation("LabCaseImpressRecord")
-  images         MedicalRecordImage[]
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
+  labCases            LabCase[]            @relation("LabCaseImpressRecord")
+  images              MedicalRecordImage[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@index([patientId, visitDate])
   @@index([visitId])
@@ -412,41 +414,51 @@ model TreatmentPlanItem {
   sort     Int                 @default(0)
   teeth    String              @default("")
   lines    TreatmentPlanLine[]
+  visits   PlanItemVisit[]
 
   @@index([recordId])
 }
 
 /// 计划组内的收费明细；feeItemId 可空仅兼容旧数据/导入
 model TreatmentPlanLine {
-  id           Int               @id @default(autoincrement())
-  planItemId   Int
-  planItem     TreatmentPlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
-  sort         Int               @default(0)
-  feeItemId    Int?
-  feeItem      FeeItem?          @relation(fields: [feeItemId], references: [id], onDelete: SetNull)
+  id              Int                  @id @default(autoincrement())
+  planItemId      Int
+  planItem        TreatmentPlanItem    @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+  sort            Int                  @default(0)
+  feeItemId       Int?
+  feeItem         FeeItem?             @relation(fields: [feeItemId], references: [id], onDelete: SetNull)
   /// 选项目时的名称快照
-  name         String            @default("")
+  name            String               @default("")
   /// 组牙位子集；空表示整组
-  teeth        String            @default("")
+  teeth           String               @default("")
   unitPrice       Float?
   quantity        Int?
   /// 折扣率（%），空表示 100；金额 = 单价 × 数量 × 折扣率 / 100
   discountPercent Float?
-  remark          String            @default("")
-  followUps       PlanItemFollowUp[]
+  remark          String               @default("")
+  completions     PlanLineCompletion[]
 
   @@index([planItemId])
   @@index([feeItemId])
 }
 
-/// 复诊病历与治疗计划明细行的关联；一份复诊可处理多行
-model PlanItemFollowUp {
+/// 复诊病历与治疗计划组的关联；复诊归属计划组，不要求逐条收费行勾选
+model PlanItemVisit {
+  recordId   Int
+  record     MedicalRecord     @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  planItemId Int
+  planItem   TreatmentPlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+
+  @@id([recordId, planItemId])
+  @@index([planItemId])
+}
+
+/// 某次病历标记完成的治疗计划明细行，用于计算治疗进度和完成日期
+model PlanLineCompletion {
   recordId   Int
   record     MedicalRecord     @relation(fields: [recordId], references: [id], onDelete: Cascade)
   planLineId Int
   planLine   TreatmentPlanLine @relation(fields: [planLineId], references: [id], onDelete: Cascade)
-  /// 该复诊是否完成了这一行
-  completes  Boolean           @default(false)
 
   @@id([recordId, planLineId])
   @@index([planLineId])
@@ -484,12 +496,12 @@ model FeeCategory {
 }
 
 model FeeItem {
-  id          Int                  @id @default(autoincrement())
+  id          Int                 @id @default(autoincrement())
   categoryId  Int
-  category    FeeCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category    FeeCategory         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   name        String
-  price       Float                @default(0)
-  sort        Int                  @default(0)
+  price       Float               @default(0)
+  sort        Int                 @default(0)
   chargeItems ChargeItem[]
   planLines   TreatmentPlanLine[]
 
@@ -765,24 +777,24 @@ model LabCase {
 
 /// 患者影像（照片、X 光片、文档图片等）
 model PatientImage {
-  id           Int           @id @default(autoincrement())
+  id           Int                  @id @default(autoincrement())
   patientId    Int
-  patient      Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient      Patient              @relation(fields: [patientId], references: [id], onDelete: Cascade)
   visitId      Int?
-  visit        PatientVisit? @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  visit        PatientVisit?        @relation(fields: [visitId], references: [id], onDelete: SetNull)
   /// face 面像照 | intraoral 口内照 | cbct CBCT | periapical 小牙片
-  category     String        @default("face")
-  subcategory  String        @default("")
+  category     String               @default("face")
+  subcategory  String               @default("")
   takenDate    String
-  takenTime    String        @default("")
-  originalName String        @default("")
+  takenTime    String               @default("")
+  originalName String               @default("")
   mimeType     String
   size         Int
-  storageKey   String        @unique
-  remark       String        @default("")
+  storageKey   String               @unique
+  remark       String               @default("")
   createdById  String?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
   records      MedicalRecordImage[]
 
   @@index([patientId, takenDate])

@@ -78,10 +78,10 @@ type FormState = Record<MedicalRecordTextField, string> &
     visitTime: string;
     doctor: string;
     nurse: string;
-    planLinks: {
+    planItemIds: number[];
+    completedPlanLines: {
       planLineId?: number;
       planLineKey?: string;
-      completes: boolean;
     }[];
     images: PatientImage[];
   };
@@ -145,11 +145,15 @@ function toForm(
     treatment: (record?.treatment ?? []).map((e) => ({ ...e })),
     advice: record?.advice ?? "",
     remark: record?.remark ?? "",
-    planLinks: record
-      ? record.planLinks.map((l) => ({
-          planLineId: l.planLineId,
-          completes: l.completes,
-        }))
+    planItemIds: record
+      ? [...record.planItemIds]
+      : plan?.startItemId != null
+        ? [plan.startItemId]
+        : plan?.items[0]?.id != null
+          ? [plan.items[0].id]
+          : [],
+    completedPlanLines: record
+      ? record.completedPlanLineIds.map((planLineId) => ({ planLineId }))
       : [],
     images: record?.images ?? [],
   };
@@ -241,34 +245,32 @@ export function MedicalRecordEditor({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  function linkFor(line: { id?: number; clientKey?: string }) {
-    return form.planLinks.find((l) =>
+  function isCompletedHere(line: { id?: number; clientKey?: string }) {
+    return form.completedPlanLines.some((l) =>
       line.id != null
         ? l.planLineId === line.id
         : l.planLineKey === line.clientKey,
     );
   }
 
-  function setRowLink(
+  function setLineCompleted(
     line: { id?: number; clientKey?: string },
-    link: boolean,
-    completes: boolean,
+    completed: boolean,
   ) {
     setForm((f) => ({
       ...f,
-      planLinks: [
-        ...f.planLinks.filter((l) =>
+      completedPlanLines: [
+        ...f.completedPlanLines.filter((l) =>
           line.id != null
             ? l.planLineId !== line.id
             : l.planLineKey !== line.clientKey,
         ),
-        ...(link
+        ...(completed
           ? [
               {
                 ...(line.id != null
                   ? { planLineId: line.id }
                   : { planLineKey: line.clientKey }),
-                completes,
               },
             ]
           : []),
@@ -276,12 +278,13 @@ export function MedicalRecordEditor({
     }));
   }
 
-  function renderLineChecks(
-    line: { id?: number; clientKey?: string; doneDate?: string | null },
-    doneHere: boolean,
-  ) {
-    const link = linkFor(line);
-    if (line.doneDate && !doneHere) {
+  function renderLineChecks(line: {
+    id?: number;
+    clientKey?: string;
+    doneDate?: string | null;
+  }) {
+    const completedHere = isCompletedHere(line);
+    if (line.doneDate && !completedHere) {
       return (
         <Badge variant="secondary" className="h-auto text-sm">
           已完成{line.doneDate}
@@ -292,19 +295,9 @@ export function MedicalRecordEditor({
       <div className="flex items-center gap-4 text-sm">
         <label className="flex items-center gap-2">
           <Checkbox
-            checked={link != null}
+            checked={completedHere}
             onCheckedChange={(checked) =>
-              setRowLink(line, checked === true, false)
-            }
-          />
-          本次处理
-        </label>
-        <label className="flex items-center gap-2">
-          <Checkbox
-            checked={link?.completes ?? false}
-            disabled={link == null}
-            onCheckedChange={(checked) =>
-              setRowLink(line, true, checked === true)
+              setLineCompleted(line, checked === true)
             }
           />
           本行已完成
@@ -320,10 +313,6 @@ export function MedicalRecordEditor({
     const treatment = cleanToothEntries(form.treatment);
     if (isTreatmentRequired(form.type) && !hasTreatment(treatment)) {
       toast.error("请填写处置");
-      return;
-    }
-    if (plan && !form.planLinks.length) {
-      toast.error("请至少勾选一行治疗计划");
       return;
     }
     const labImpressions = form.treatment
@@ -344,19 +333,15 @@ export function MedicalRecordEditor({
         firstVisit && form.treatmentPlan[0]
           ? planLinesKeptOnSave(form.treatmentPlan[0])
           : [];
-      const planLinks: {
+      const completedPlanLines: {
         planLineId?: number;
         planLineIndex?: number;
-        completes: boolean;
       }[] = [];
       if (firstVisit) {
-        for (const l of form.planLinks) {
+        for (const l of form.completedPlanLines) {
           if (l.planLineId != null) {
             if (keptLines.some((line) => line.id === l.planLineId)) {
-              planLinks.push({
-                planLineId: l.planLineId,
-                completes: l.completes,
-              });
+              completedPlanLines.push({ planLineId: l.planLineId });
             }
             continue;
           }
@@ -365,16 +350,13 @@ export function MedicalRecordEditor({
             (line) => line.clientKey === l.planLineKey,
           );
           if (planLineIndex >= 0) {
-            planLinks.push({ planLineIndex, completes: l.completes });
+            completedPlanLines.push({ planLineIndex });
           }
         }
       } else {
-        for (const l of form.planLinks) {
+        for (const l of form.completedPlanLines) {
           if (l.planLineId != null) {
-            planLinks.push({
-              planLineId: l.planLineId,
-              completes: l.completes,
-            });
+            completedPlanLines.push({ planLineId: l.planLineId });
           }
         }
       }
@@ -397,7 +379,10 @@ export function MedicalRecordEditor({
         treatment,
         advice: form.advice.trim(),
         remark: form.remark.trim(),
-        planLinks: planLinks.length ? planLinks : undefined,
+        planItemIds: isReturnRecordType(form.type)
+          ? form.planItemIds
+          : undefined,
+        completedPlanLines,
         labImpressions: labImpressions.length ? labImpressions : undefined,
         labSeatings: labSeatings.length ? labSeatings : undefined,
         imageIds: form.images.map((image) => image.id),
@@ -559,17 +544,7 @@ export function MedicalRecordEditor({
                   renderDetail={(index) => (
                     <PlanQuoteView
                       item={plan.items[index]}
-                      renderLineExtra={(line) =>
-                        renderLineChecks(
-                          line,
-                          record?.planLinks.some(
-                            (l) =>
-                              line.id != null &&
-                              l.planLineId === line.id &&
-                              l.completes,
-                          ) ?? false,
-                        )
-                      }
+                      renderLineExtra={(line) => renderLineChecks(line)}
                     />
                   )}
                 />
@@ -596,16 +571,7 @@ export function MedicalRecordEditor({
                       onValueChange={(v) => set("treatmentPlan", v)}
                       renderLineExtra={
                         form.type === "first" || form.type === "orthoFirst"
-                          ? (line) =>
-                              renderLineChecks(
-                                line,
-                                record?.planLinks.some(
-                                  (l) =>
-                                    line.id != null &&
-                                    l.planLineId === line.id &&
-                                    l.completes,
-                                ) ?? false,
-                              )
+                          ? (line) => renderLineChecks(line)
                           : undefined
                       }
                     />

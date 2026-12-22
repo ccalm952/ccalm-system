@@ -280,18 +280,9 @@ export function planLineProgress(
   return { done, total };
 }
 
-export type PlanLinkInput = { planLineId: number; completes: boolean };
-
-/** 同一明细行重复出现时合并，任一勾了完成即完成 */
-export function normalizePlanLinks(links: PlanLinkInput[]): PlanLinkInput[] {
-  const map = new Map<number, boolean>();
-  for (const l of links) {
-    map.set(l.planLineId, (map.get(l.planLineId) ?? false) || l.completes);
-  }
-  return [...map].map(([planLineId, completes]) => ({
-    planLineId,
-    completes,
-  }));
+/** 去掉重复 id，并保持稳定顺序 */
+export function normalizeIds(ids: number[]): number[] {
+  return [...new Set(ids)].sort((a, b) => a - b);
 }
 
 export function hasTreatment(entries: ToothEntry[]): boolean {

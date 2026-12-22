@@ -87,15 +87,12 @@ export type MedicalRecord = {
   treatment: ToothEntry[];
   advice: string;
   remark: string;
-  planLinks: PlanLink[];
+  /** 复诊关联的治疗计划组 id */
+  planItemIds: number[];
+  /** 本病历标记完成的治疗计划明细行 id */
+  completedPlanLineIds: number[];
   images: PatientImage[];
   updatedAt: string;
-};
-
-export type PlanLink = ToothEntry & {
-  planLineId: number;
-  planItemId: number;
-  completes: boolean;
 };
 
 export type ChargeOrder = {

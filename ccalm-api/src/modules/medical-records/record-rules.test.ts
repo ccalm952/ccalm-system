@@ -6,7 +6,7 @@ import {
   isTreatmentRequired,
   MEDICAL_RECORD_FIELDS,
   normalizePlanItems,
-  normalizePlanLinks,
+  normalizeIds,
   normalizeTeethFdiString,
   normalizeToothEntries,
   pickRecordContent,
@@ -232,18 +232,9 @@ describe("planItemDoneDate", () => {
   });
 });
 
-describe("normalizePlanLinks", () => {
-  it("同一行合并，任一勾了完成即完成", () => {
-    expect(
-      normalizePlanLinks([
-        { planLineId: 5, completes: false },
-        { planLineId: 6, completes: true },
-        { planLineId: 5, completes: true },
-      ]),
-    ).toEqual([
-      { planLineId: 5, completes: true },
-      { planLineId: 6, completes: true },
-    ]);
+describe("normalizeIds", () => {
+  it("去掉重复 id 并排序", () => {
+    expect(normalizeIds([6, 5, 6, 2])).toEqual([2, 5, 6]);
   });
 });
 

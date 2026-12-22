@@ -739,7 +739,7 @@ export class ImplantService {
       recordId = created.id;
     }
 
-    await this.syncImplantPlanLinks(tx, {
+    await this.syncImplantPlanVisit(tx, {
       patientId,
       visitDate,
       recordId,
@@ -767,7 +767,7 @@ export class ImplantService {
   }
 
   /** 按种植牙位挂到未终止初诊的治疗计划组；无重叠则清空自动关联 */
-  private async syncImplantPlanLinks(
+  private async syncImplantPlanVisit(
     tx: Prisma.TransactionClient,
     params: {
       patientId: number;
@@ -777,7 +777,8 @@ export class ImplantService {
     },
   ) {
     const { patientId, visitDate, recordId, toothNos } = params;
-    await tx.planItemFollowUp.deleteMany({ where: { recordId } });
+    await tx.planLineCompletion.deleteMany({ where: { recordId } });
+    await tx.planItemVisit.deleteMany({ where: { recordId } });
     if (!toothNos.length) return;
 
     const initials = await tx.medicalRecord.findMany({
@@ -806,13 +807,10 @@ export class ImplantService {
     const planItem = initials
       .flatMap((r) => r.planItems)
       .find((p) => p.id === planItemId);
-    if (!planItem?.lines.length) return;
-    await tx.planItemFollowUp.createMany({
-      data: planItem.lines.map((line) => ({
-        recordId,
-        planLineId: line.id,
-        completes: false,
-      })),
+    if (!planItem) return;
+    await tx.planItemVisit.createMany({
+      data: [{ recordId, planItemId }],
+      skipDuplicates: true,
     });
   }
 

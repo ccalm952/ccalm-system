@@ -228,7 +228,7 @@ function PlanFollowUps({
   onDelete: (record: MedicalRecord) => void;
   onImagesChanged: () => void | Promise<void>;
 }) {
-  // records 已是 planLinks 挂到本行的复诊；处置牙位打分只用于挑展示内容。
+  // records 已按 planItemIds 挂到本计划组的复诊；处置牙位打分只用于挑展示内容。
   // 对不上时仍展示整次复诊，避免「已复诊 N 次」点开是空的。
   const rows = records.map((r) => {
     const matched = treatmentForPlanItem(r.treatment, planItemId, planItems);
@@ -419,8 +419,10 @@ function RecordBody({
                 <PlanItemStatus
                   item={item}
                   open={openItems.has(item.id)}
-                  ownHandled={record.planLinks.some(
-                    (l) => l.planItemId === item.id,
+                  ownHandled={item.lines.some(
+                    (line) =>
+                      line.id != null &&
+                      record.completedPlanLineIds.includes(line.id),
                   )}
                   onWriteReturn={() => onWriteReturn(item.id as number)}
                   onToggle={() => onToggleItem(item.id as number)}
@@ -598,10 +600,10 @@ export function PatientRecordsTab({
   )) {
     // 初诊自己的计划行关联不算复诊记录
     if (isFirstType(r)) continue;
-    for (const l of r.planLinks) {
-      const list = followUps.get(l.planItemId) ?? [];
+    for (const planItemId of r.planItemIds) {
+      const list = followUps.get(planItemId) ?? [];
       if (!list.some((item) => item.id === r.id)) list.push(r);
-      followUps.set(l.planItemId, list);
+      followUps.set(planItemId, list);
     }
   }
 
@@ -651,7 +653,7 @@ export function PatientRecordsTab({
     const linked = new Set<number>();
     for (const r of records) {
       if (isFirstType(r)) continue;
-      for (const l of r.planLinks) linked.add(l.planItemId);
+      for (const planItemId of r.planItemIds) linked.add(planItemId);
     }
     setOpenPlanItems(
       new Set(
@@ -730,7 +732,9 @@ export function PatientRecordsTab({
     );
   }
 
-  const timeline = records.filter((r) => isFirstType(r) || !r.planLinks.length);
+  const timeline = records.filter(
+    (r) => isFirstType(r) || !r.planItemIds.length,
+  );
   const chargeByVisit = new Map<number, VisitCharge>();
   for (const o of charges) {
     if (o.status === "void" || o.visitId == null || o.isCourse) {
@@ -758,9 +762,9 @@ export function PatientRecordsTab({
 
   function editRecord(r: MedicalRecord) {
     const first =
-      !isFirstType(r) && r.planLinks.length
+      !isFirstType(r) && r.planItemIds.length
         ? records.find((f) =>
-            f.treatmentPlan.some((i) => i.id === r.planLinks[0].planItemId),
+            f.treatmentPlan.some((i) => i.id === r.planItemIds[0]),
           )
         : undefined;
     setEditing({

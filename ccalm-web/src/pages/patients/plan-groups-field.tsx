@@ -34,7 +34,7 @@ export const PlanGroupsField = React.forwardRef<
   {
     value: PlanItem[];
     onValueChange: (next: PlanItem[]) => void;
-    /** 初诊「本次处理 / 本行已完成」等，按明细行 */
+    /** 初诊「本行已完成」等，按明细行 */
     renderLineExtra?: (line: PlanLine, lineIndex: number) => React.ReactNode;
   }
 >(function PlanGroupsField({ value, onValueChange, renderLineExtra }, ref) {
