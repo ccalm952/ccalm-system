@@ -154,7 +154,7 @@ export function PatientDetailPage() {
                     </span>
                   ) : null}
                   {patient.gender ? <span>{patient.gender}</span> : null}
-                  {age != null ? <span>{age} 岁</span> : null}
+                  {age != null ? <span>{age}岁</span> : null}
                   {patient.phone ? <span>{patient.phone}</span> : null}
                   {patient.tags.map((tag) => (
                     <PatientTagBadge key={tag} name={tag} tags={tags} />
