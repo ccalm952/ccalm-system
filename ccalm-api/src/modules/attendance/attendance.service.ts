@@ -318,7 +318,7 @@ export class AttendanceService {
     if (type === "morning_in") {
       if (!inRange(shift.morningInWindowStart, shift.morningInWindowEnd)) {
         throw new BadRequestException(
-          `「上午上班」仅允许在 ${shift.morningInWindowStart} - ${shift.morningInWindowEnd} 内打卡`,
+          `「上午上班」仅允许在${shift.morningInWindowStart}-${shift.morningInWindowEnd}内打卡`,
         );
       }
     }
@@ -327,14 +327,14 @@ export class AttendanceService {
         throw new BadRequestException("请先打上午上班，再打上午下班");
       if (!inRange(shift.morningOutWindowStart, shift.morningOutWindowEnd)) {
         throw new BadRequestException(
-          `「上午下班」仅允许在 ${shift.morningOutWindowStart} - ${shift.morningOutWindowEnd} 内打卡`,
+          `「上午下班」仅允许在${shift.morningOutWindowStart}-${shift.morningOutWindowEnd}内打卡`,
         );
       }
     }
     if (type === "afternoon_in") {
       if (!inRange(shift.afternoonInWindowStart, shift.afternoonInWindowEnd)) {
         throw new BadRequestException(
-          `「下午上班」仅允许在 ${shift.afternoonInWindowStart} - ${shift.afternoonInWindowEnd} 内打卡`,
+          `「下午上班」仅允许在${shift.afternoonInWindowStart}-${shift.afternoonInWindowEnd}内打卡`,
         );
       }
     }
@@ -345,7 +345,7 @@ export class AttendanceService {
         !inRange(shift.afternoonOutWindowStart, shift.afternoonOutWindowEnd)
       ) {
         throw new BadRequestException(
-          `「下午下班」仅允许在 ${shift.afternoonOutWindowStart} - ${shift.afternoonOutWindowEnd} 内打卡`,
+          `「下午下班」仅允许在${shift.afternoonOutWindowStart}-${shift.afternoonOutWindowEnd}内打卡`,
         );
       }
     }

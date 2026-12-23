@@ -27,7 +27,7 @@ import {
   type FollowUpType,
 } from "@/lib/follow-ups/options";
 import type { FollowUp } from "@/lib/follow-ups/types";
-import { StaffCombobox } from "./staff-combobox";
+import { StaffSelect } from "./staff-combobox";
 
 type FormState = {
   planDate: string;
@@ -133,7 +133,7 @@ export function FollowUpDialog({
               setForm((f) => ({ ...f, content: e.target.value }))
             }
           />
-          <StaffCombobox
+          <StaffSelect
             pool="clinicians"
             placeholder="随访人员"
             value={form.doctor}

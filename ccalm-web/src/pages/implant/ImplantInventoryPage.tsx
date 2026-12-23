@@ -418,7 +418,7 @@ export function ImplantInventoryPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>确认删除</AlertDialogTitle>
                     <AlertDialogDescription>
-                      确定删除选中的 {selection.size} 条库存型号吗？
+                      确定删除选中的{selection.size}条库存型号吗？
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -440,7 +440,7 @@ export function ImplantInventoryPage() {
             <ScrollArea className="w-full max-w-full [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible">
               {/*
                 与 max-w-5xl（64rem=1024px）栏宽对齐：表最小宽度 = 1024 − 40 = 984
-                （Card 内容区左右各 20px 共 40px）
+                （Card 内容区左右各20px 共40px）
               */}
               <Table className="w-full min-w-[984px] table-fixed border-collapse">
                 <colgroup>

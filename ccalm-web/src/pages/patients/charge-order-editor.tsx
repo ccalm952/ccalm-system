@@ -36,7 +36,7 @@ import type { FeeCategory, FeeItem } from "@/lib/fee-catalog/types";
 import { visitKindLabel, visitTimeRange } from "@/lib/visits/visit-options";
 import { FeeCatalogPanel } from "./fee-catalog-panel";
 import type { ChargeOrder, PatientVisit } from "./patient-detail-types";
-import { StaffCombobox } from "./staff-combobox";
+import { StaffSelect } from "./staff-combobox";
 
 type ItemForm = {
   feeItemId: number | null;
@@ -57,6 +57,7 @@ type FormState = {
 };
 
 const NO_VISIT = "none";
+const NEW_VISIT = "new";
 const NUMBER_INPUT =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
@@ -109,6 +110,7 @@ export function ChargeOrderEditor({
 
   const visitItems = [
     { value: NO_VISIT, label: "不关联就诊" },
+    { value: NEW_VISIT, label: "新建就诊（按收费日期）" },
     ...visits.map((v) => ({
       value: String(v.id),
       label: `${v.visitDate} ${visitTimeRange(v.startTime, v.endTime)} ${visitKindLabel(v.kind)}`,
@@ -170,11 +172,19 @@ export function ChargeOrderEditor({
       toast.error("实收金额无效");
       return;
     }
+    if (!order && paidAmount > 0 && form.visitLink === NO_VISIT) {
+      toast.error("收款时必须关联就诊或新建就诊");
+      return;
+    }
     setSaving(true);
     try {
       const body = {
         patientId,
-        visitId: form.visitLink === NO_VISIT ? null : Number(form.visitLink),
+        visitId:
+          form.visitLink === NO_VISIT || form.visitLink === NEW_VISIT
+            ? null
+            : Number(form.visitLink),
+        createVisit: form.visitLink === NEW_VISIT,
         chargeDate: form.chargeDate,
         doctor: form.doctor.trim(),
         remark: form.remark.trim(),
@@ -218,7 +228,7 @@ export function ChargeOrderEditor({
               onValueChange={(v) => setForm((f) => ({ ...f, chargeDate: v }))}
               placeholder="收费日期"
             />
-            <StaffCombobox
+            <StaffSelect
               pool="doctors"
               placeholder="医生"
               value={form.doctor}

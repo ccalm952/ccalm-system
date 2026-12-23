@@ -1,11 +1,46 @@
 import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox";
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+function SingleSelect({
+  options,
+  value,
+  onValueChange,
+  placeholder,
+  disabled = false,
+}: {
+  options: readonly string[];
+  value: string;
+  onValueChange: (v: string) => void;
+  placeholder: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Select
+      value={value || null}
+      onValueChange={(v: string | null) => onValueChange(v ?? "")}
+      disabled={disabled}
+    >
+      <SelectTrigger className="w-full" disabled={disabled}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((item) => (
+            <SelectItem key={item} value={item}>
+              {item}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
 
 export function ToothBrandCombobox({
   brands,
@@ -16,24 +51,14 @@ export function ToothBrandCombobox({
   value: string;
   onValueChange: (v: string) => void;
 }) {
+  const items = value && !brands.includes(value) ? [value, ...brands] : brands;
   return (
-    <Combobox
-      items={brands}
-      value={value || null}
-      onValueChange={(v) => onValueChange(v ?? "")}
-    >
-      <ComboboxInput placeholder="品牌" />
-      <ComboboxContent>
-        <ComboboxEmpty>库存中暂无品牌</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    <SingleSelect
+      options={items}
+      value={value}
+      onValueChange={onValueChange}
+      placeholder="品牌"
+    />
   );
 }
 
@@ -49,27 +74,15 @@ export function ToothModelCombobox({
   onValueChange: (v: string) => void;
 }) {
   const disabled = !brand.trim();
+  const items = value && !models.includes(value) ? [value, ...models] : models;
   return (
-    <Combobox
-      items={models}
-      value={value || null}
-      onValueChange={(v) => onValueChange(v ?? "")}
-    >
-      <ComboboxInput
-        placeholder={disabled ? "请先选择品牌" : "植体"}
-        disabled={disabled}
-      />
-      <ComboboxContent>
-        <ComboboxEmpty>该品牌暂无库存型号</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    <SingleSelect
+      options={items}
+      value={value}
+      onValueChange={onValueChange}
+      placeholder={disabled ? "请先选择品牌" : "植体"}
+      disabled={disabled}
+    />
   );
 }
 
@@ -89,26 +102,13 @@ export function ToothAbutmentCombobox({
   const items =
     value && !options.includes(value) ? [value, ...options] : options;
   return (
-    <Combobox
-      items={items}
-      value={value || null}
-      onValueChange={(v) => onValueChange(v ?? "")}
-    >
-      <ComboboxInput
-        placeholder={disabled ? "请先选择植体" : "螺丝/基台"}
-        disabled={disabled}
-      />
-      <ComboboxContent>
-        <ComboboxEmpty>暂无选项</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    <SingleSelect
+      options={items}
+      value={value}
+      onValueChange={onValueChange}
+      placeholder={disabled ? "请先选择植体" : "螺丝/基台"}
+      disabled={disabled}
+    />
   );
 }
 
@@ -127,22 +127,11 @@ export function ToothGraftCombobox({
       ? [value, ...options]
       : [...options];
   return (
-    <Combobox
-      items={items}
-      value={value || null}
-      onValueChange={(v) => onValueChange(v ?? "")}
-    >
-      <ComboboxInput placeholder="植骨" />
-      <ComboboxContent>
-        <ComboboxEmpty>无选项</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem key={item} value={item}>
-              {item}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    <SingleSelect
+      options={items}
+      value={value}
+      onValueChange={onValueChange}
+      placeholder="植骨"
+    />
   );
 }

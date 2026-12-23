@@ -7,7 +7,10 @@ import type { Prisma } from "@prisma/client";
 import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
-import { daysSinceVisit } from "../orthodontics/follow-up";
+import {
+  daysSinceVisit,
+  isOrthodonticsFollowUpDue,
+} from "../orthodontics/follow-up";
 import { PatientImagesService } from "../patient-images/patient-images.service";
 import { MergePatientsDto } from "./dto/merge-patients.dto";
 import { SavePatientDto } from "./dto/save-patient.dto";
@@ -17,8 +20,10 @@ import {
   latestVisitDate,
   normalizeTags,
   PATIENT_GROUPS,
+  type PatientGroup,
   parsePatientGroup,
   patientGroupWhere,
+  sortPatientsByLastVisit,
 } from "./patient-groups";
 import { chartNoPrefix, nextChartNo } from "./chart-no";
 import {
@@ -90,10 +95,11 @@ export class PatientsService {
     const group = parsePatientGroup(filters.group);
     const duplicateNames =
       group === "duplicate" ? await this.duplicateNames() : [];
+    const groupWhere = await this.groupWhere(group, duplicateNames);
 
     const where: Prisma.PatientWhereInput = {
       AND: [
-        patientGroupWhere(group, duplicateNames),
+        groupWhere,
         tag ? { tags: { has: tag } } : {},
         kw
           ? {
@@ -107,32 +113,84 @@ export class PatientsService {
       ],
     };
 
-    const [total, rows] = await Promise.all([
+    const [total, orderingRows] = await Promise.all([
       this.prisma.patient.count({ where }),
-      this.prisma.patient.findMany({
+      group === "duplicate"
+        ? Promise.resolve(null)
+        : this.prisma.patient.findMany({
+            where,
+            select: {
+              id: true,
+              createdAt: true,
+              visits: {
+                select: { visitDate: true },
+                orderBy: { visitDate: "desc" },
+                take: 1,
+              },
+              clinicVisits: {
+                where: { status: { in: ATTENDED_VISIT_STATUSES } },
+                select: { visitDate: true },
+                orderBy: { visitDate: "desc" },
+                take: 1,
+              },
+              orthodontics: { select: { lastVisitDate: true } },
+            },
+          }),
+    ]);
+    const patientListInclude = {
+      visits: {
+        select: { visitDate: true },
+        orderBy: { visitDate: "desc" as const },
+        take: 1,
+      },
+      clinicVisits: {
+        where: { status: { in: ATTENDED_VISIT_STATUSES } },
+        select: { visitDate: true },
+        orderBy: { visitDate: "desc" as const },
+        take: 1,
+      },
+      orthodontics: { select: { lastVisitDate: true } },
+    } satisfies Prisma.PatientInclude;
+
+    let rows: Prisma.PatientGetPayload<{
+      include: typeof patientListInclude;
+    }>[];
+    if (group === "duplicate") {
+      rows = await this.prisma.patient.findMany({
         where,
-        include: {
-          visits: {
-            select: { visitDate: true },
-            orderBy: { visitDate: "desc" },
-            take: 1,
-          },
-          clinicVisits: {
-            where: { status: { in: ATTENDED_VISIT_STATUSES } },
-            select: { visitDate: true },
-            orderBy: { visitDate: "desc" },
-            take: 1,
-          },
-          orthodontics: { select: { lastVisitDate: true } },
-        },
-        orderBy:
-          group === "duplicate"
-            ? [{ name: "asc" }, { id: "asc" }]
-            : [{ createdAt: "desc" }, { id: "desc" }],
+        include: patientListInclude,
+        orderBy: [{ name: "asc" }, { id: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-      }),
-    ]);
+      });
+    } else {
+      const ordered = sortPatientsByLastVisit(
+        (orderingRows ?? []).map((patient) => ({
+          ...patient,
+          lastVisitDate: latestVisitDate([
+            patient.visits[0]?.visitDate,
+            patient.clinicVisits[0]?.visitDate,
+            ...patient.orthodontics.map((item) => item.lastVisitDate),
+          ]),
+        })),
+      );
+      const pageIds = ordered
+        .slice((page - 1) * pageSize, page * pageSize)
+        .map((patient) => patient.id);
+      if (!pageIds.length) {
+        rows = [];
+      } else {
+        const unordered = await this.prisma.patient.findMany({
+          where: { id: { in: pageIds } },
+          include: patientListInclude,
+        });
+        const byId = new Map(unordered.map((patient) => [patient.id, patient]));
+        rows = pageIds.flatMap((id) => {
+          const patient = byId.get(id);
+          return patient ? [patient] : [];
+        });
+      }
+    }
 
     return {
       total,
@@ -163,14 +221,80 @@ export class PatientsService {
     return rows.map((r) => r.name);
   }
 
+  private async groupWhere(
+    group: PatientGroup,
+    duplicateNames: string[],
+  ): Promise<Prisma.PatientWhereInput> {
+    const today = dayjs().format("YYYY-MM-DD");
+    if (group === "followUpDue") {
+      return {
+        followUps: {
+          some: { status: "pending", planDate: { lte: today } },
+        },
+      };
+    }
+    if (group === "pendingRecord") {
+      return {
+        clinicVisits: {
+          some: {
+            status: "booked",
+            medicalRecords: { none: {} },
+            appointment: { isNot: null },
+          },
+        },
+      };
+    }
+    if (group === "orthoFollowUpDue") {
+      const rows = await this.prisma.orthodonticsPatient.findMany({
+        where: {
+          category: { not: "completed" },
+          lastVisitDate: { not: null },
+        },
+        select: { patientId: true, category: true, lastVisitDate: true },
+      });
+      const patientIds = [
+        ...new Set(
+          rows
+            .filter((row) =>
+              isOrthodonticsFollowUpDue(
+                row.category,
+                daysSinceVisit(row.lastVisitDate),
+              ),
+            )
+            .map((row) => row.patientId),
+        ),
+      ];
+      return { id: { in: patientIds } };
+    }
+    if (group === "pendingTreatment") {
+      const rows = await this.prisma.medicalRecord.findMany({
+        where: {
+          type: "first",
+          planItems: {
+            some: {
+              OR: [
+                { lines: { none: {} } },
+                { lines: { some: { completions: { none: {} } } } },
+              ],
+            },
+          },
+        },
+        select: { patientId: true },
+      });
+      return {
+        id: { in: [...new Set(rows.map((row) => row.patientId))] },
+      };
+    }
+    return patientGroupWhere(group, duplicateNames);
+  }
+
   async groups() {
     const duplicateNames = await this.duplicateNames();
     const groupCounts = await Promise.all(
-      PATIENT_GROUPS.map((group) =>
-        this.prisma.patient.count({
-          where: patientGroupWhere(group, duplicateNames),
-        }),
-      ),
+      PATIENT_GROUPS.map(async (group) => {
+        const where = await this.groupWhere(group, duplicateNames);
+        return this.prisma.patient.count({ where });
+      }),
     );
     return {
       groups: PATIENT_GROUPS.map((group, i) => ({

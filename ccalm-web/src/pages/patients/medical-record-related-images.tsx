@@ -219,7 +219,7 @@ export function MedicalRecordRelatedImagesField({
           </DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-muted-foreground">
-              共 {pickerImages.length} 张影像
+              共{pickerImages.length}张影像
             </span>
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2">

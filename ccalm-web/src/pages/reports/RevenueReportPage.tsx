@@ -8,8 +8,8 @@ import { BarChart } from "@/components/reports/bar-chart";
 import { LineChart } from "@/components/reports/line-chart";
 import { PieChart } from "@/components/reports/pie-chart";
 import { DateRangePickerField } from "@/components/date-range-picker-field";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StatusText } from "@/components/ui/status-text";
 import {
   Card,
   CardContent,
@@ -103,7 +103,7 @@ function pieSlices(rows: RevenueDistributionRow[], metric: Metric) {
   const head = values.slice(0, 6);
   const rest = values.slice(6);
   const restValue = rest.reduce((sum, item) => sum + item.value, 0);
-  return [...head, { name: `其他（${rest.length} 项）`, value: restValue }];
+  return [...head, { name: `其他（${rest.length}项）`, value: restValue }];
 }
 
 function csvCell(value: string | number): string {
@@ -116,7 +116,7 @@ function quickRanges(): { label: string; range: RangeValue }[] {
   return [
     { label: "今日", range: { from: todayKey(), to: todayKey() } },
     {
-      label: "近 7 天",
+      label: "近7天",
       range: {
         from: today.subtract(6, "day").format("YYYY-MM-DD"),
         to: todayKey(),
@@ -131,7 +131,7 @@ function quickRanges(): { label: string; range: RangeValue }[] {
       },
     },
     {
-      label: "近 30 天",
+      label: "近30天",
       range: {
         from: today.subtract(29, "day").format("YYYY-MM-DD"),
         to: todayKey(),
@@ -279,7 +279,7 @@ export function RevenueReportPage() {
         .join(","),
     );
     const summary = [
-      `营收分析,${data.range.from} 至 ${data.range.to}`,
+      `营收分析,${data.range.from}至${data.range.to}`,
       `实收总额,${data.summary.received.toFixed(2)}`,
       `应收总额,${data.summary.receivable.toFixed(2)}`,
       `欠费金额,${data.summary.outstanding.toFixed(2)}`,
@@ -347,7 +347,7 @@ export function RevenueReportPage() {
           </Button>
         ))}
         <span className="text-xs text-muted-foreground">
-          {range.from} 至 {range.to}
+          {range.from}至{range.to}
         </span>
       </div>
 
@@ -367,13 +367,13 @@ export function RevenueReportPage() {
             <SummaryCard
               label="实收总额"
               value={data?.summary.received}
-              hint={data ? `${data.summary.paymentCount} 笔收款` : undefined}
+              hint={data ? `${data.summary.paymentCount}笔收款` : undefined}
               loading={loading && !data}
             />
             <SummaryCard
               label="应收总额"
               value={data?.summary.receivable}
-              hint={data ? `${data.summary.orderCount} 张收费单` : undefined}
+              hint={data ? `${data.summary.orderCount}张收费单` : undefined}
               loading={loading && !data}
             />
             <SummaryCard
@@ -385,7 +385,7 @@ export function RevenueReportPage() {
             <SummaryCard
               label="客单价"
               value={data?.summary.averageTicket}
-              hint={data ? `${data.summary.patientCount} 位患者` : undefined}
+              hint={data ? `${data.summary.patientCount}位患者` : undefined}
               loading={loading && !data}
             />
           </div>
@@ -458,7 +458,7 @@ export function RevenueReportPage() {
           <Card>
             <CardHeader className="flex flex-col gap-1">
               <CardTitle>期间收费单</CardTitle>
-              <CardDescription>按收费日期倒序，最多展示 20 张</CardDescription>
+              <CardDescription>按收费日期倒序，最多展示20张</CardDescription>
             </CardHeader>
             <CardContent>
               {!data ? (
@@ -524,9 +524,9 @@ export function RevenueReportPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             {order.state === "settled" ? (
-                              <Badge variant="secondary">已结清</Badge>
+                              <StatusText tone="primary">已结清</StatusText>
                             ) : (
-                              <Badge variant="destructive">欠费</Badge>
+                              <StatusText tone="danger">欠费</StatusText>
                             )}
                           </TableCell>
                         </TableRow>
@@ -552,13 +552,13 @@ export function RevenueReportPage() {
               <div className="flex flex-col items-end gap-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                   <span className="text-muted-foreground">
-                    总计应收{" "}
+                    总计应收
                     <span className="font-medium text-foreground tabular-nums">
                       {formatMoney(data?.summary.receivable ?? 0)}
                     </span>
                   </span>
                   <span className="text-muted-foreground">
-                    总计实收{" "}
+                    总计实收
                     <span className="font-medium text-foreground tabular-nums">
                       {formatMoney(data?.summary.received ?? 0)}
                     </span>

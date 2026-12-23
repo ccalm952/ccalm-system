@@ -664,11 +664,10 @@ export class MedicalRecordsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.medicalRecord.delete({ where: { id } });
       if (existing.visitId == null) return;
-      // 由病历自动创建、且已无其他病历和收费单的就诊一并删除
+      // 病历删去后，若该就诊已无其他病历和收费单，关联的就诊与预约一并删除
       const visit = await tx.patientVisit.findFirst({
         where: {
           id: existing.visitId,
-          remark: "由病历创建",
           medicalRecords: { none: {} },
           chargeOrders: { none: {} },
         },

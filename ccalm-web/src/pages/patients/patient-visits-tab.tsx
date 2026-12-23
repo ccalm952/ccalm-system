@@ -11,10 +11,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { StatusText } from "@/components/ui/status-text";
 import {
   Timeline,
   TimelineContent,
@@ -103,12 +103,20 @@ export function PatientVisitsTab({
                       {visitTimeRange(v.startTime, v.endTime)}
                     </span>
                     <span>{visitKindLabel(v.kind)}</span>
-                    <Badge variant="secondary">
+                    <StatusText
+                      tone={
+                        v.status === "completed"
+                          ? "primary"
+                          : v.status === "booked" && v.appointmentId != null
+                            ? "warning"
+                            : "muted"
+                      }
+                    >
                       {visitDisplayStatusLabel(
                         v.status,
                         v.appointmentId != null,
                       )}
-                    </Badge>
+                    </StatusText>
                   </TimelineTitle>
                   <div className="flex flex-wrap items-center gap-2">
                     {v.medicalRecordIds.length ? (
@@ -124,10 +132,8 @@ export function PatientVisitsTab({
                     ) : null}
                     {v.receivable != null ? (
                       <span className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground tabular-nums">
-                        <span>应收 {formatChargeAmount(v.receivable)}</span>
-                        <span>
-                          已收 {formatChargeAmount(v.coursePaid ?? 0)}
-                        </span>
+                        <span>应收{formatChargeAmount(v.receivable)}</span>
+                        <span>已收{formatChargeAmount(v.coursePaid ?? 0)}</span>
                         <span
                           className={
                             (v.owed ?? 0) > 0
@@ -135,12 +141,12 @@ export function PatientVisitsTab({
                               : "text-primary"
                           }
                         >
-                          欠费 {formatChargeAmount(v.owed ?? 0)}
+                          欠费{formatChargeAmount(v.owed ?? 0)}
                         </span>
                       </span>
                     ) : v.paidAmount ? (
                       <span className="text-sm text-muted-foreground tabular-nums">
-                        已收 {formatChargeAmount(v.paidAmount)}
+                        已收{formatChargeAmount(v.paidAmount)}
                       </span>
                     ) : null}
 
@@ -198,8 +204,8 @@ export function PatientVisitsTab({
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
               {shownDeleting?.appointmentId != null
-                ? `删除 ${shownDeleting?.visitDate} 的就诊记录会同时删除对应预约，确认吗？`
-                : `确定删除 ${shownDeleting?.visitDate} 的就诊记录吗？关联的病历和收费单会保留。`}
+                ? `删除${shownDeleting?.visitDate}的就诊记录会同时删除对应预约，确认吗？`
+                : `确定删除${shownDeleting?.visitDate}的就诊记录吗？关联的病历和收费单会保留。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

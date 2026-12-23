@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-react";
 
 import { ToothPositionField } from "@/components/tooth-chart/tooth-chart";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 import type { ToothEntry } from "@/lib/medical-records/record-types";
 import { PhraseTextarea } from "./phrase-textarea";
 
@@ -85,6 +86,7 @@ export function ToothEntriesView({
   renderDetail,
   hideGroupTeethOnNarrow,
   hideText,
+  highlightRows,
 }: {
   entries: ToothEntry[];
   renderExtra?: (index: number) => React.ReactNode;
@@ -94,9 +96,16 @@ export function ToothEntriesView({
   hideGroupTeethOnNarrow?: boolean;
   /** 治疗计划组已用明细报价展示时，隐藏组级项目名拼接 */
   hideText?: boolean;
+  /** 处置行加浅色背景，便于与上下字段区分 */
+  highlightRows?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      className={cn(
+        "flex flex-col gap-2",
+        highlightRows && "-mx-2 rounded-xl bg-muted/50 px-2 py-1.5",
+      )}
+    >
       {entries.map((entry, index) => (
         <div key={index} className="flex flex-col gap-2">
           <div className="flex min-h-10 flex-col gap-2 md:flex-row md:items-center">

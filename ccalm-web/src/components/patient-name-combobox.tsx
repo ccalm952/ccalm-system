@@ -99,7 +99,7 @@ export function PatientNameCombobox({
                   p.gender,
                   p.phone,
                   p.chartNo,
-                  p.lastVisitDate ? `最近 ${p.lastVisitDate}` : "",
+                  p.lastVisitDate ? `最近${p.lastVisitDate}` : "",
                 ]
                   .filter(Boolean)
                   .join(" / ")}

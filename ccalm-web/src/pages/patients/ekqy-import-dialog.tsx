@@ -139,7 +139,7 @@ export function EkqyImportDialog({
         dryRun: false,
       });
       toast.success(
-        `已导入 ${data.records} 条病历，收费 ${data.charges}（患者 #${data.patientId}）`,
+        `已导入${data.records}条病历，收费${data.charges}（患者#${data.patientId}）`,
       );
       setConfirmOpen(false);
       onOpenChange(false);
@@ -196,18 +196,18 @@ export function EkqyImportDialog({
             {preview ? (
               <div className="rounded-md border bg-muted/40 p-3 text-sm">
                 <p>
-                  {MATCH_LABEL[preview.matchedBy]} · 病历号 {preview.chartNo}
+                  {MATCH_LABEL[preview.matchedBy]} · 病历号{preview.chartNo}
                 </p>
                 {preview.patientId != null ? (
                   <p>线上患者 id {preview.patientId}</p>
                 ) : null}
                 <p>
-                  将清空已有病历 {preview.existingRecords}、收费{" "}
+                  将清空已有病历{preview.existingRecords}、收费
                   {preview.existingCharges}
                 </p>
                 <p>
-                  将写入病历 {preview.records}、计划项 {preview.planItems}、收费{" "}
-                  {preview.charges}、收款 {preview.payments} 笔
+                  将写入病历{preview.records}、计划项{preview.planItems}、收费
+                  {preview.charges}、收款{preview.payments}笔
                 </p>
               </div>
             ) : null}

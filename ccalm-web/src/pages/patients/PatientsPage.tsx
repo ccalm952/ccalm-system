@@ -40,6 +40,7 @@ import { can } from "@/lib/permissions";
 import { PATIENT_AUTO_GROUPS, type PatientGroup } from "@/lib/patients/groups";
 import { usePatientTags } from "@/lib/patients/tags";
 import { useAuth } from "@/lib/use-auth";
+import { patientListQuery } from "@/lib/patients/groups";
 import { EkqyImportDialog } from "./ekqy-import-dialog";
 import {
   PatientFormDialog,
@@ -86,6 +87,7 @@ export function PatientsPage() {
     () => ({ group, tag }),
     [group, tag],
   );
+  const listQuery = patientListQuery(filter);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [rows, setRows] = React.useState<PatientRow[]>([]);
   const [total, setTotal] = React.useState(0);
@@ -299,7 +301,13 @@ export function PatientsPage() {
                         <Button
                           variant="link"
                           nativeButton={false}
-                          render={<Link to={ROUTES.patients.detail(row.id)} />}
+                          render={
+                            <Link
+                              to={`${ROUTES.patients.detail(row.id)}${
+                                listQuery ? `?${listQuery}` : ""
+                              }`}
+                            />
+                          }
                         >
                           {row.name}
                         </Button>
@@ -399,7 +407,7 @@ export function PatientsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除选中的 {selection.size}{" "}
+              确定删除选中的{selection.size}
               位患者吗？其种植、待种植、正畸记录会一并删除。
             </AlertDialogDescription>
           </AlertDialogHeader>

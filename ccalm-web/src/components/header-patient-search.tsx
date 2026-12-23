@@ -144,7 +144,7 @@ export function HeaderPatientSearch() {
               </span>
               {p.lastVisitDate ? (
                 <span className="w-full truncate text-xs text-muted-foreground">
-                  最近就诊 {formatVisitDate(p.lastVisitDate)}
+                  最近就诊{formatVisitDate(p.lastVisitDate)}
                 </span>
               ) : null}
             </ComboboxItem>

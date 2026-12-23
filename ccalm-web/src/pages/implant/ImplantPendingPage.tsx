@@ -515,7 +515,7 @@ export function ImplantPendingPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除选中的 {selection.size} 条记录吗？
+              确定删除选中的{selection.size}条记录吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

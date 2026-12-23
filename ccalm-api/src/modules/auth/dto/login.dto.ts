@@ -6,6 +6,6 @@ export class LoginDto {
   username!: string;
 
   @IsString({ message: "密码格式不正确" })
-  @MinLength(6, { message: "密码长度须不少于 6 个字符" })
+  @MinLength(6, { message: "密码长度须不少于6个字符" })
   password!: string;
 }

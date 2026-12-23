@@ -40,7 +40,7 @@ import type {
   AppointmentMeta,
 } from "@/lib/appointments/types";
 import { errorMessage } from "@/lib/errorMessage";
-import { StaffCombobox } from "@/pages/patients/staff-combobox";
+import { StaffSelect } from "@/pages/patients/staff-combobox";
 
 type Props = {
   open: boolean;
@@ -461,7 +461,7 @@ export function AppointmentDrawer({
                   <Select
                     items={DURATION_OPTIONS.map((d) => ({
                       value: String(d),
-                      label: `${d} 分钟`,
+                      label: `${d}分钟`,
                     }))}
                     value={String(duration)}
                     onValueChange={(v) => {
@@ -481,14 +481,14 @@ export function AppointmentDrawer({
                     <SelectContent>
                       {DURATION_OPTIONS.map((d) => (
                         <SelectItem key={d} value={String(d)}>
-                          {d} 分钟
+                          {d}分钟
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </Row>
                 <Row label="医生" required>
-                  <StaffCombobox
+                  <StaffSelect
                     pool="doctors"
                     placeholder="选择医生"
                     value={doctor}
@@ -518,7 +518,7 @@ export function AppointmentDrawer({
                         {items.length ? items.join("，") : "选择项目"}
                       </span>
                       <span className="ml-2 shrink-0 text-sm text-muted-foreground">
-                        {items.length ? `${items.length} 项` : ""}
+                        {items.length ? `${items.length}项` : ""}
                       </span>
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-80 gap-0 p-0">

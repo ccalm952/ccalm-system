@@ -212,7 +212,7 @@ export function SalarySummaryTable({
                   {formatScheduleLeaveDays(sheet.leaveQuotas.chen)}
                 </TooltipTrigger>
                 <TooltipContent>
-                  {`排班表 ${scheduleLeaveSourceMonthLabel(month)} 请假天数`}
+                  {`排班表${scheduleLeaveSourceMonthLabel(month)}请假天数`}
                 </TooltipContent>
               </Tooltip>
             </TableCell>
@@ -222,7 +222,7 @@ export function SalarySummaryTable({
                   {formatScheduleLeaveDays(sheet.leaveQuotas.lu)}
                 </TooltipTrigger>
                 <TooltipContent>
-                  {`排班表 ${scheduleLeaveSourceMonthLabel(month)} 请假天数`}
+                  {`排班表${scheduleLeaveSourceMonthLabel(month)}请假天数`}
                 </TooltipContent>
               </Tooltip>
             </TableCell>
@@ -232,7 +232,7 @@ export function SalarySummaryTable({
                   {formatScheduleLeaveDays(sheet.leaveQuotas.xu)}
                 </TooltipTrigger>
                 <TooltipContent>
-                  {`排班表 ${scheduleLeaveSourceMonthLabel(month)} 请假天数`}
+                  {`排班表${scheduleLeaveSourceMonthLabel(month)}请假天数`}
                 </TooltipContent>
               </Tooltip>
             </TableCell>

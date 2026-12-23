@@ -316,7 +316,7 @@ export function RootCanalField({
                 inputMode="numeric"
                 aria-label={`${canal.name}根备终末型号`}
                 placeholder="根备型号"
-                title="根备终末型号，如 0625（06 锥度 / 25 号）"
+                title="根备终末型号，如0625（06锥度/25号）"
                 className="h-5 w-14 rounded-none border-0 bg-transparent px-0 text-center text-xs tabular-nums shadow-none focus-visible:ring-0"
               />
               {isSlot ? null : (

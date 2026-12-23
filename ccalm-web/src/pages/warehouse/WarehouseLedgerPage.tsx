@@ -348,7 +348,7 @@ export function WarehouseLedgerPage() {
     const text = codes.join(", ");
     try {
       await navigator.clipboard.writeText(text);
-      toast.success(`已复制 ${codes.length} 个编码`);
+      toast.success(`已复制${codes.length}个编码`);
     } catch {
       toast.error("复制失败");
     }
@@ -730,7 +730,7 @@ export function WarehouseLedgerPage() {
                 </TableBody>
               </Table>
               <div className="mt-2 text-sm text-muted-foreground">
-                共 {items.length} 条
+                共{items.length}条
               </div>
               <ScrollBar orientation="horizontal" />
             </ScrollArea>

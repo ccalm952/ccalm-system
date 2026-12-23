@@ -9,12 +9,12 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  FIELD_PHRASES,
   filterPhraseGroups,
   insertPhrase,
   segmentBefore,
   type PhraseField,
 } from "@/lib/medical-records/field-phrases";
+import { useFieldPhraseGroups } from "@/lib/medical-records/phrase-store";
 
 /**
  * 带词条面板的多行输入：点输入框弹出，输入时按光标前的片段联想词条，
@@ -34,7 +34,7 @@ export function PhraseTextarea({
   closeOnInsert?: boolean;
 } & Omit<React.ComponentProps<"textarea">, "value" | "onChange">) {
   const key = field as PhraseField | undefined;
-  const groups = key ? FIELD_PHRASES[key] : undefined;
+  const groups = useFieldPhraseGroups(key);
   const [open, setOpen] = React.useState(false);
   const [caret, setCaret] = React.useState(value.length);
   const ref = React.useRef<HTMLTextAreaElement>(null);
@@ -57,7 +57,7 @@ export function PhraseTextarea({
     [matched, groups],
   );
 
-  if (!groups) {
+  if (!groups?.length) {
     return (
       <Textarea
         value={value}

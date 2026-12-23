@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -15,6 +16,7 @@ import {
   AddChargePaymentDto,
   CollectChargeDto,
   SaveChargeOrderDto,
+  UpdateChargePaymentVisitDto,
 } from "./dto/charge.dto";
 
 @Controller("charges")
@@ -60,6 +62,15 @@ export class ChargesController {
     @Body() dto: AddChargePaymentDto,
   ) {
     return this.charges.addPayment(id, dto);
+  }
+
+  @Patch(":id/payments/:paymentId")
+  updatePaymentVisit(
+    @Param("id", ParseIntPipe) id: number,
+    @Param("paymentId", ParseIntPipe) paymentId: number,
+    @Body() dto: UpdateChargePaymentVisitDto,
+  ) {
+    return this.charges.updatePaymentVisit(id, paymentId, dto);
   }
 
   @Post(":id/void")

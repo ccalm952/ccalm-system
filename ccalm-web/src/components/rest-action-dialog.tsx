@@ -48,11 +48,11 @@ export function RestActionDialog(props: {
       const body = { date, half, ...(userId ? { userId } : {}) };
       if (mode === "declare") {
         await api("POST", "/attendance/rest", body);
-        toast.success(userName ? `已为 ${userName} 登记休息` : "休息登记成功");
+        toast.success(userName ? `已为${userName}登记休息` : "休息登记成功");
       } else {
         await api("POST", "/attendance/rest/clear", body);
         toast.success(
-          userName ? `已取消 ${userName} 的休息登记` : "已取消休息登记",
+          userName ? `已取消${userName}的休息登记` : "已取消休息登记",
         );
       }
       onSuccess();
@@ -73,10 +73,10 @@ export function RestActionDialog(props: {
           <DialogTitle>
             {mode === "declare"
               ? userName
-                ? `为 ${userName} 登记休息`
+                ? `为${userName}登记休息`
                 : "登记休息"
               : userName
-                ? `取消 ${userName} 的休息`
+                ? `取消${userName}的休息`
                 : "取消休息"}
           </DialogTitle>
         </DialogHeader>

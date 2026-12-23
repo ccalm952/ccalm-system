@@ -24,12 +24,12 @@ export function toastBatchDeleteResult(
   unit = "条",
 ): void {
   if (fail === 0) {
-    toast.success(`已删除 ${ok} ${unit}`);
+    toast.success(`已删除${ok}${unit}`);
     return;
   }
   if (ok === 0) {
     toast.error("删除失败");
     return;
   }
-  toast.warning(`已删除 ${ok}/${ok + fail} ${unit}，${fail} ${unit}失败`);
+  toast.warning(`已删除${ok}/${ok + fail}${unit}，${fail}${unit}失败`);
 }

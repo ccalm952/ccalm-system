@@ -77,10 +77,10 @@ export function slotDurationError(
 ): string | null {
   const duration = toMinutes(endTime) - toMinutes(startTime);
   if (!Number.isFinite(duration) || duration < 15 || duration > 120) {
-    return "预约时长需为 15 分钟的整数倍，且在 15–120 分钟之间";
+    return "预约时长需为15分钟的整数倍，且在15–120分钟之间";
   }
   if (duration % 15 !== 0) {
-    return "预约时长需为 15 分钟的整数倍，且在 15–120 分钟之间";
+    return "预约时长需为15分钟的整数倍，且在15–120分钟之间";
   }
   return null;
 }

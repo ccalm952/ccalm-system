@@ -56,7 +56,7 @@ const COUNT_LABELS: [keyof MergeCandidate["counts"], string][] = [
 
 function countsText(p: MergeCandidate) {
   const parts = COUNT_LABELS.filter(([k]) => p.counts[k] > 0).map(
-    ([k, label]) => `${label} ${p.counts[k]}`,
+    ([k, label]) => `${label}${p.counts[k]}`,
   );
   return parts.length ? parts.join(" / ") : "无记录";
 }
@@ -213,7 +213,7 @@ export function MergePatientsDialog({
           <AlertDialogHeader>
             <AlertDialogTitle>确认合并</AlertDialogTitle>
             <AlertDialogDescription>
-              将 {list.length - 1} 位患者合并到「{target?.name}
+              将{list.length - 1}位患者合并到「{target?.name}
               」，被合并的档案会删除，无法撤销。
             </AlertDialogDescription>
           </AlertDialogHeader>

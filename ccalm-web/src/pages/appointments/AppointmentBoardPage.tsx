@@ -492,7 +492,7 @@ export function AppointmentBoardPage() {
   async function submitReason() {
     if (!reason) return;
     if (reasonText.trim().length < 2) {
-      toast.error("请填写原因（至少 2 个字）");
+      toast.error("请填写原因（至少2个字）");
       return;
     }
     await act(reason.card, "miss", { reason: reasonText.trim() });
@@ -902,7 +902,7 @@ export function AppointmentBoardPage() {
         </Tabs>{" "}
         <span className="text-sm font-medium whitespace-nowrap">
           {view === "week"
-            ? `${dayjs(from).format("M月D日")} - ${dayjs(to).format("M月D日")}`
+            ? `${dayjs(from).format("M月D日")}-${dayjs(to).format("M月D日")}`
             : `${dayjs(dayDate).format("YYYY年M月D日")} ${
                 WEEKDAYS[(dayjs(dayDate).day() + 6) % 7]
               }`}
@@ -990,7 +990,7 @@ export function AppointmentBoardPage() {
       {unscheduled.length ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
           <span className="text-sm font-medium text-muted-foreground">
-            未排时间 {unscheduled.length}
+            未排时间{unscheduled.length}
           </span>
           {unscheduled.map((a) => (
             <button
@@ -1107,7 +1107,7 @@ export function AppointmentBoardPage() {
                       }`}
                     >
                       <span className="whitespace-nowrap">{col.label}</span>
-                      <span className="text-sm opacity-70">{count} 预约</span>
+                      <span className="text-sm opacity-70">{count}预约</span>
                     </div>
                   );
                 })}
@@ -1248,7 +1248,7 @@ export function AppointmentBoardPage() {
                             </span>
                             {dur * PX_PER_MIN >= 36 ? (
                               <span className="block truncate text-sm tabular-nums opacity-80">
-                                {start} - {timeAt(minutesOf(start) + dur)}
+                                {start}-{timeAt(minutesOf(start) + dur)}
                               </span>
                             ) : null}
                             {isMobile ? null : (
@@ -1290,7 +1290,7 @@ export function AppointmentBoardPage() {
                             {drag.pending?.patientName}
                           </span>
                           <span className="block truncate tabular-nums opacity-80">
-                            {drag.start} - {drag.end}
+                            {drag.start}-{drag.end}
                           </span>
                         </div>
                       ) : null}{" "}
@@ -1349,12 +1349,10 @@ export function AppointmentBoardPage() {
                                   : undefined,
                             }}
                           >
-                            <span className="flex items-center gap-1">
-                              <span className="truncate font-semibold">
-                                {card.patientName}
-                              </span>
+                            <span className="block truncate font-semibold">
+                              {card.patientName}
                               {view === "week" && card.doctor ? (
-                                <span className="shrink-0 truncate text-sm text-muted-foreground">
+                                <span className="font-normal text-muted-foreground">
                                   {` / ${card.doctor}`}
                                 </span>
                               ) : null}
@@ -1366,7 +1364,7 @@ export function AppointmentBoardPage() {
                             ) : null}
                             {height >= 48 ? (
                               <span className="block truncate text-sm tabular-nums opacity-70">
-                                {card.startTime} - {previewEnd}
+                                {card.startTime}-{previewEnd}
                               </span>
                             ) : null}
                             {isMobile ? null : (
@@ -1462,7 +1460,7 @@ export function AppointmentBoardPage() {
                   <span>
                     {selected.visitDate}
                     {selected.startTime
-                      ? ` ${selected.startTime} - ${selected.endTime}`
+                      ? ` ${selected.startTime}-${selected.endTime}`
                       : "（待定）"}
                   </span>
                   <span className="text-muted-foreground">医生</span>
@@ -1571,7 +1569,7 @@ export function AppointmentBoardPage() {
           {pendingBook ? (
             <div className="flex flex-col gap-3 text-sm">
               <p className="text-muted-foreground">
-                将「{pendingBook.row.patientName}」排到{" "}
+                将「{pendingBook.row.patientName}」排到
                 <span className="font-medium text-foreground">
                   {pendingBook.visitDate} {pendingBook.startTime}
                 </span>
@@ -1621,13 +1619,13 @@ export function AppointmentBoardPage() {
           </DialogHeader>
           {confirmMove ? (
             <p className="text-sm text-muted-foreground">
-              将「{confirmMove.card.patientName}」的预约从{" "}
+              将「{confirmMove.card.patientName}」的预约从
               <span className="font-medium text-foreground">
-                {confirmMove.card.startTime} - {confirmMove.card.endTime}
-              </span>{" "}
-              调整为{" "}
+                {confirmMove.card.startTime}-{confirmMove.card.endTime}
+              </span>
+              调整为
               <span className="font-medium text-foreground">
-                {confirmMove.startTime} - {confirmMove.endTime}
+                {confirmMove.startTime}-{confirmMove.endTime}
               </span>
               ？
             </p>
@@ -1670,7 +1668,7 @@ export function AppointmentBoardPage() {
           <Textarea
             value={reasonText}
             onChange={(e) => setReasonText(e.target.value)}
-            placeholder="请填写原因（至少 2 个字）"
+            placeholder="请填写原因（至少2个字）"
             rows={3}
           />
           <DialogFooter>

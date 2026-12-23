@@ -71,7 +71,7 @@ export class ReportsService {
     }
     const days = end.diff(start, "day") + 1;
     if (days > MAX_RANGE_DAYS) {
-      throw new BadRequestException("查询区间过长，请缩小到 3 年以内");
+      throw new BadRequestException("查询区间过长，请缩小到3年以内");
     }
 
     const [orders, payments, feeItems] = await Promise.all([

@@ -406,6 +406,13 @@ model MedicalRecord {
   @@index([visitId])
 }
 
+/// 电子病历自动填充词条的字段级配置；未配置的字段使用前端默认词条
+model MedicalPhraseConfig {
+  field     String   @id
+  groups    Json
+  updatedAt DateTime @updatedAt
+}
+
 /// 初诊治疗计划的一组；报价、完成与复诊挂接都在明细行
 model TreatmentPlanItem {
   id       Int                 @id @default(autoincrement())

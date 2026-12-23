@@ -65,10 +65,10 @@ export function restConfirmMessage(
   const label = restHalfLabel(half);
   const dateText = dayjs(date).format("M月D日");
   if (mode === "clear") {
-    return `确认取消 ${dateText} ${label}休息登记？`;
+    return `确认取消${dateText} ${label}休息登记？`;
   }
   if (willBecomeFullRest(declaredRest, half)) {
-    return `确认将 ${dateText} 登记为全天休息？`;
+    return `确认将${dateText}登记为全天休息？`;
   }
-  return `确认将 ${dateText} ${label}登记为休息？`;
+  return `确认将${dateText} ${label}登记为休息？`;
 }

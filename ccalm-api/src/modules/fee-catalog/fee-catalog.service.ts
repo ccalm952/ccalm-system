@@ -141,8 +141,8 @@ export class FeeCatalogService {
     ]);
     if (planLineCount > 0 || chargeItemCount > 0) {
       const parts: string[] = [];
-      if (planLineCount > 0) parts.push(`治疗计划 ${planLineCount} 处`);
-      if (chargeItemCount > 0) parts.push(`收费单 ${chargeItemCount} 处`);
+      if (planLineCount > 0) parts.push(`治疗计划${planLineCount}处`);
+      if (chargeItemCount > 0) parts.push(`收费单${chargeItemCount}处`);
       throw new BadRequestException(
         `仍有病历在使用该项目（${parts.join("、")}），请先改掉后再删除`,
       );

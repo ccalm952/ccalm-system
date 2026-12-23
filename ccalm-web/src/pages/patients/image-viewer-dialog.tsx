@@ -226,7 +226,7 @@ export function ImageViewerDialog({
                       variant="secondary"
                       onClick={() => void openFile()}
                     >
-                      打开 {current.originalName || "文件"}
+                      打开{current.originalName || "文件"}
                     </Button>
                   )}
                 </div>

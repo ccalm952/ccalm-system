@@ -157,7 +157,7 @@ function UserEditor({
               <Input
                 id="staff-password"
                 type="password"
-                placeholder={draft.id ? "留空则不修改" : "至少 6 位"}
+                placeholder={draft.id ? "留空则不修改" : "至少6位"}
                 value={draft.password}
                 onChange={(e) =>
                   onDraftChange({ ...draft, password: e.target.value })
@@ -282,7 +282,7 @@ function PeoplePanel({
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-2">
           <span className="text-sm text-muted-foreground">
-            共 {users.length}{" "}
+            共{users.length}
             人。配台选人来自带「可配台」角色的人员；编辑人员角色或到「角色管理」勾选即可。
           </span>
           <Button

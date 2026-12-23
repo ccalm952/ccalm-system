@@ -62,5 +62,5 @@ export function labCaseStatusLabel(status: string): string {
 
 export function formatDaysSinceSent(days: number | null | undefined): string {
   if (days == null) return "";
-  return `${days} 天`;
+  return `${days}天`;
 }

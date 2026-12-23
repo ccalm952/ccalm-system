@@ -1193,7 +1193,7 @@ function SalaryPageContent({ onLock }: { onLock: () => void }) {
             <AlertDialogHeader>
               <AlertDialogTitle>删除</AlertDialogTitle>
               <AlertDialogDescription>
-                将删除 {activeMonth} 的薪资表及全部数据，此操作不可恢复。
+                将删除{activeMonth}的薪资表及全部数据，此操作不可恢复。
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

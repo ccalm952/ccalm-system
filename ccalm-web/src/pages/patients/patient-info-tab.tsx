@@ -154,7 +154,7 @@ export function PatientInfoTab({ patient }: { patient: PatientDetail }) {
               >
                 {o.daysSinceLastVisit == null
                   ? ""
-                  : `${o.daysSinceLastVisit} 天`}
+                  : `${o.daysSinceLastVisit}天`}
               </TableCell>
               <TableCell>{o.remark}</TableCell>
               <TableCell>{o.doctor}</TableCell>

@@ -257,7 +257,7 @@ export function ImplantRecordsPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>确认删除</AlertDialogTitle>
                     <AlertDialogDescription>
-                      确定删除选中的 {selection.size} 条记录吗？
+                      确定删除选中的{selection.size}条记录吗？
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

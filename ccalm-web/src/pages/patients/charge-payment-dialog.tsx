@@ -33,10 +33,10 @@ import { api } from "@/lib/api";
 import { formatChargeAmount, PAY_METHODS } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import { visitKindLabel } from "@/lib/visits/visit-options";
-import { StaffCombobox } from "./staff-combobox";
+import { StaffSelect } from "./staff-combobox";
 import type { ChargeOrder, PatientVisit } from "./patient-detail-types";
 
-const NO_VISIT = "none";
+const NEW_VISIT = "new";
 
 export function ChargePaymentDialog({
   open,
@@ -54,15 +54,20 @@ export function ChargePaymentDialog({
   const [amount, setAmount] = React.useState("");
   const [method, setMethod] = React.useState(PAY_METHODS[0]);
   const [paidAt, setPaidAt] = React.useState("");
-  const [visitId, setVisitId] = React.useState(NO_VISIT);
+  const [visitId, setVisitId] = React.useState("");
   const [doctor, setDoctor] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [editingPaymentId, setEditingPaymentId] = React.useState<number | null>(
+    null,
+  );
+  const [editingVisitId, setEditingVisitId] = React.useState("");
+  const [savingVisit, setSavingVisit] = React.useState(false);
   const heldOrder = React.useRef(order);
   if (order) heldOrder.current = order;
   const shownOrder = order ?? heldOrder.current;
 
   const visitItems = [
-    { value: NO_VISIT, label: "不关联就诊" },
+    { value: NEW_VISIT, label: "新建就诊（按收款日期）" },
     ...visits.map((v) => ({
       value: String(v.id),
       label: `${v.visitDate} ${visitKindLabel(v.kind)}`,
@@ -73,11 +78,19 @@ export function ChargePaymentDialog({
     if (open && order) {
       setAmount(order.owed > 0 ? String(order.owed) : "");
       setMethod(PAY_METHODS[0]);
-      setPaidAt(dayjs().format("YYYY-MM-DD"));
-      setVisitId(NO_VISIT);
-      setDoctor(order.doctor || "");
+      const today = dayjs().format("YYYY-MM-DD");
+      const todayVisit = visits.find((visit) => visit.visitDate === today);
+      setPaidAt(today);
+      setVisitId(todayVisit ? String(todayVisit.id) : NEW_VISIT);
+      setDoctor(order.doctor || todayVisit?.doctor || "");
+      setEditingPaymentId(null);
+      setEditingVisitId("");
     }
-  }, [open, order]);
+  }, [open, order, visits]);
+
+  const editingPayment =
+    shownOrder?.payments.find((payment) => payment.id === editingPaymentId) ??
+    null;
 
   async function save() {
     if (!order) return;
@@ -90,6 +103,10 @@ export function ChargePaymentDialog({
       toast.error("收款金额不能超过欠费");
       return;
     }
+    if (!visitId) {
+      toast.error("请选择关联就诊或新建就诊");
+      return;
+    }
     setSaving(true);
     try {
       await api("POST", `/charges/${order.id}/payments`, {
@@ -97,7 +114,9 @@ export function ChargePaymentDialog({
         method,
         doctor,
         paidAt,
-        visitId: visitId === NO_VISIT ? undefined : Number(visitId),
+        ...(visitId === NEW_VISIT
+          ? { createVisit: true, visitDate: paidAt }
+          : { visitId: Number(visitId) }),
       });
       toast.success("已收款");
       onOpenChange(false);
@@ -109,9 +128,34 @@ export function ChargePaymentDialog({
     }
   }
 
+  async function savePaymentVisit() {
+    if (!order || !editingPayment) return;
+    if (!editingVisitId) {
+      toast.error("请选择关联就诊或新建就诊");
+      return;
+    }
+    setSavingVisit(true);
+    try {
+      await api(
+        "PATCH",
+        `/charges/${order.id}/payments/${editingPayment.id}`,
+        editingVisitId === NEW_VISIT
+          ? { createVisit: true, visitDate: editingPayment.paidAt }
+          : { visitId: Number(editingVisitId) },
+      );
+      toast.success("已更新关联就诊");
+      setEditingPaymentId(null);
+      await onSaved();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSavingVisit(false);
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>收款</DialogTitle>
         </DialogHeader>
@@ -150,6 +194,7 @@ export function ChargePaymentDialog({
                       <TableHead>医生</TableHead>
                       <TableHead>就诊</TableHead>
                       <TableHead>金额</TableHead>
+                      <TableHead>操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -170,11 +215,68 @@ export function ChargePaymentDialog({
                         <TableCell className="tabular-nums">
                           {formatChargeAmount(p.amount)}
                         </TableCell>
+                        <TableCell>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                              setEditingPaymentId(p.id);
+                              setEditingVisitId(
+                                p.visitId != null ? String(p.visitId) : "",
+                              );
+                            }}
+                          >
+                            {p.visitId != null ? "更改就诊" : "关联就诊"}
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               </ScrollArea>
+            ) : null}
+            {editingPayment ? (
+              <div className="grid gap-3 rounded-xl border bg-muted/30 p-3">
+                <div className="text-sm">
+                  {editingPayment.paidAt}收款的关联就诊
+                </div>
+                <Select
+                  items={visitItems}
+                  value={editingVisitId}
+                  onValueChange={(v: string | null) => {
+                    if (v) setEditingVisitId(v);
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="选择关联就诊" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {visitItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setEditingPaymentId(null)}
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={savingVisit}
+                    onClick={() => void savePaymentVisit()}
+                  >
+                    保存关联
+                  </Button>
+                </div>
+              </div>
             ) : null}
             {shownOrder.owed > 0 && shownOrder.status !== "void" ? (
               <>
@@ -214,7 +316,7 @@ export function ChargePaymentDialog({
                 </div>
                 <div className="grid gap-1.5">
                   <span className="text-muted-foreground">收款医生</span>
-                  <StaffCombobox
+                  <StaffSelect
                     pool="doctors"
                     placeholder="选择医生"
                     value={doctor}

@@ -99,9 +99,6 @@ export const PlanGroupsField = React.forwardRef<
                 ...line,
                 feeItemId: fee.id,
                 name: fee.name,
-                unitPrice: fee.price,
-                discountPercent: null,
-                remark: line.remark ?? "",
                 clientKey: line.clientKey ?? crypto.randomUUID(),
               },
         ),
@@ -200,11 +197,7 @@ export const PlanGroupsField = React.forwardRef<
                         />
                       </TableCell>
                       <TableCell className="h-10 max-h-10 overflow-hidden py-0 align-middle">
-                        <Input
-                          value={line.name}
-                          readOnly
-                          className="h-8 border-0 bg-transparent px-0 shadow-none"
-                        />
+                        <span className="block truncate">{line.name}</span>
                       </TableCell>
                       <TableCell className="h-10 max-h-10 py-0 align-middle">
                         <div className="flex items-center gap-2">
@@ -261,7 +254,7 @@ export const PlanGroupsField = React.forwardRef<
         </ScrollArea>
         {activeLineIndex != null ? (
           <p className="text-xs text-muted-foreground">
-            已选中明细行：再点左侧收费项目将替换本行（牙位与数量保留）
+            已选中明细行：再点左侧收费项目将替换本行（牙位、数量、金额与折后保留）
           </p>
         ) : null}
       </div>

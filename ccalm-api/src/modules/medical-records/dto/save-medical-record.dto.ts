@@ -22,7 +22,7 @@ const FDI_TOOTH_LIST =
 export class ToothEntryDto {
   @IsString()
   @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如 11,12,36",
+    message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth!: string;
 
@@ -45,7 +45,7 @@ export class PlanLineDto {
 
   @IsString()
   @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如 11,12,36",
+    message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth!: string;
 
@@ -79,7 +79,7 @@ export class PlanItemDto {
 
   @IsString()
   @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如 11,12,36",
+    message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth!: string;
 
@@ -105,7 +105,7 @@ export class PlanLineCompletionDto {
 export class LabImpressionDto {
   @IsString()
   @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如 11,12,36",
+    message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth!: string;
 
@@ -119,7 +119,7 @@ export class LabSeatingDto {
   @IsOptional()
   @IsString()
   @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如 11,12,36",
+    message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth?: string;
 }

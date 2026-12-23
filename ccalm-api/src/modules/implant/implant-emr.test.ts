@@ -89,7 +89,7 @@ describe("buildImplantTreatmentEntries", () => {
     ).toEqual([
       {
         teeth: "47",
-        text: "局麻下 47 种植一期，Osstem，5008，507R，缝合，术后片就位可。",
+        text: "局麻下47种植一期，Osstem，5008，507R，缝合，术后片就位可。",
       },
     ]);
   });
@@ -111,7 +111,7 @@ describe("buildImplantTreatmentEntries", () => {
     ).toEqual([
       {
         teeth: "35",
-        text: "局麻下 35 种植一期，Osstem，4008，同期植骨，407R，缝合，术后片就位可。",
+        text: "局麻下35种植一期，Osstem，4008，同期植骨，407R，缝合，术后片就位可。",
       },
     ]);
   });
@@ -132,7 +132,7 @@ describe("buildImplantTreatmentEntries", () => {
     ).toEqual([
       {
         teeth: "12",
-        text: "局麻下 12 种植一期，Osstem，3508，覆盖螺丝，缝合，术后片就位可。",
+        text: "局麻下12种植一期，Osstem，3508，覆盖螺丝，缝合，术后片就位可。",
       },
     ]);
   });
@@ -153,7 +153,7 @@ describe("buildImplantTreatmentEntries", () => {
     ).toEqual([
       {
         teeth: "35",
-        text: "局麻下 35 种植二期：原植体 Osstem 4008，安装407R，软组织成形，缝合；拍片确认就位。",
+        text: "局麻下35种植二期：原植体Osstem 4008，安装407R，软组织成形，缝合；拍片确认就位。",
       },
     ]);
   });
@@ -161,7 +161,7 @@ describe("buildImplantTreatmentEntries", () => {
 
 describe("buildImplantAdvice", () => {
   it("一期模板有拆线医嘱", () => {
-    expect(buildImplantAdvice("stage1_healing")).toContain("7 天后拆线");
+    expect(buildImplantAdvice("stage1_healing")).toContain("7天后拆线");
   });
 });
 
@@ -190,7 +190,7 @@ describe("buildImplantTreatmentEntries multi-tooth", () => {
     expect(buildImplantTreatmentEntries(teeth, "stage1_healing")).toEqual([
       {
         teeth: "36,37",
-        text: "局麻下 36 种植一期，Osstem，4508，507R，缝合，术后片就位可。\n局麻下 37 种植一期，Osstem，5008，507R，缝合，术后片就位可。",
+        text: "局麻下36种植一期，Osstem，4508，507R，缝合，术后片就位可。\n局麻下37种植一期，Osstem，5008，507R，缝合，术后片就位可。",
       },
     ]);
   });
@@ -224,8 +224,8 @@ describe("matchPlanItemForImplant", () => {
 
 describe("formatImplantPhase2Remark", () => {
   it("数字月数写成 术后 N 个月复查", () => {
-    expect(formatImplantPhase2Remark("5")).toBe("术后 5 个月复查");
-    expect(formatImplantPhase2Remark(3)).toBe("术后 3 个月复查");
+    expect(formatImplantPhase2Remark("5")).toBe("术后5个月复查");
+    expect(formatImplantPhase2Remark(3)).toBe("术后3个月复查");
   });
 
   it("空或非数字为空串", () => {
@@ -266,8 +266,8 @@ describe("implantEmrNurse", () => {
 describe("buildImplantAdvice phase2 months", () => {
   it("一期医嘱复查月数跟随二期输入", () => {
     expect(buildImplantAdvice("stage1_healing", "4")).toContain(
-      "术后 4 个月复查",
+      "术后4个月复查",
     );
-    expect(buildImplantAdvice("stage1_healing")).toContain("术后 5 个月复查");
+    expect(buildImplantAdvice("stage1_healing")).toContain("术后5个月复查");
   });
 });

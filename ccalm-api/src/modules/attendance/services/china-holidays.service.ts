@@ -133,7 +133,7 @@ export class ChinaHolidaysService {
       throw new ServiceUnavailableException("节假日数据下载失败，请稍后再试");
     }
     if (!res.ok) {
-      throw new NotFoundException(`暂无 ${year} 年节假日数据`);
+      throw new NotFoundException(`暂无${year}年节假日数据`);
     }
 
     const raw = (await res.json()) as HolidayCnJson;

@@ -137,7 +137,7 @@ export class AppointmentsService {
     const to = query.to || dayjs(from).add(6, "day").format("YYYY-MM-DD");
     if (to < from) throw new BadRequestException("结束日期不能早于开始日期");
     if (dayjs(to).diff(dayjs(from), "day") > 62) {
-      throw new BadRequestException("时间范围最多 62 天");
+      throw new BadRequestException("时间范围最多62天");
     }
     const statuses = query.statuses
       ? query.statuses.split(",").filter((s) => s && s !== "all")
@@ -272,7 +272,7 @@ export class AppointmentsService {
   private normalizeDuration(raw?: number): number {
     const duration = raw ?? DEFAULT_DURATION;
     if (!DURATION_OPTIONS.includes(duration as never)) {
-      throw new BadRequestException("持续时间只能是 15/30/45/60/90/120 分钟");
+      throw new BadRequestException("持续时间只能是15/30/45/60/90/120分钟");
     }
     return duration;
   }

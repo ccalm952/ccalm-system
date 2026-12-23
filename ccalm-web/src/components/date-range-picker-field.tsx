@@ -39,7 +39,7 @@ function formatRangeLabel(value: DateRangeValue): string {
   const from = value.from ? new Date(`${value.from}T00:00:00`) : undefined;
   const to = value.to ? new Date(`${value.to}T00:00:00`) : undefined;
   if (from && to) {
-    return `${format(from, "yyyy年M月d日", { locale: zhCN })} - ${format(to, "yyyy年M月d日", { locale: zhCN })}`;
+    return `${format(from, "yyyy年M月d日", { locale: zhCN })}-${format(to, "yyyy年M月d日", { locale: zhCN })}`;
   }
   if (from) return format(from, "yyyy年M月d日", { locale: zhCN });
   return "";

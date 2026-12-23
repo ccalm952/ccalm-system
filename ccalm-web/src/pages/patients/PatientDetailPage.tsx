@@ -65,6 +65,14 @@ export function PatientDetailPage() {
   const navigate = useNavigate();
   const patientId = Number(id);
   const [searchParams, setSearchParams] = useSearchParams();
+  const listQuery = new URLSearchParams();
+  const listGroup = searchParams.get("group");
+  const listTag = searchParams.get("tag");
+  if (listGroup) listQuery.set("group", listGroup);
+  if (listTag) listQuery.set("tag", listTag);
+  const backHref = listQuery.toString()
+    ? `${ROUTES.patients.root}?${listQuery.toString()}`
+    : ROUTES.patients.root;
   const tab = parseTab(searchParams.get("tab"));
   const focusRecord = Number(searchParams.get("record"));
   const focusVisit = Number(searchParams.get("visit"));
@@ -94,7 +102,10 @@ export function PatientDetailPage() {
   }, [load]);
 
   function openTab(next: PatientTab, recordId?: number) {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams);
+    params.delete("tab");
+    params.delete("record");
+    params.delete("visit");
     if (next !== "info") params.set("tab", next);
     if (recordId != null) params.set("record", String(recordId));
     setSearchParams(params);
@@ -107,7 +118,7 @@ export function PatientDetailPage() {
       forgetRecentPatient(patient.id);
       toast.success("已删除");
       setDeleteOpen(false);
-      navigate(ROUTES.patients.root);
+      navigate(backHref);
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -143,7 +154,7 @@ export function PatientDetailPage() {
                     variant="outline"
                     size="icon"
                     nativeButton={false}
-                    render={<Link to={ROUTES.patients.root} />}
+                    render={<Link to={backHref} />}
                   >
                     <ChevronLeft />
                   </Button>
@@ -228,8 +239,7 @@ export function PatientDetailPage() {
                 <AlertDialogHeader>
                   <AlertDialogTitle>删除患者</AlertDialogTitle>
                   <AlertDialogDescription>
-                    确定删除 {patient.name}{" "}
-                    吗？其收费、病历、就诊记录会一并删除。
+                    确定删除{patient.name}吗？其收费、病历、就诊记录会一并删除。
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

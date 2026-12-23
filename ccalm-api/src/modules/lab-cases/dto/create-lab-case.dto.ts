@@ -24,7 +24,7 @@ export class CreateLabCaseDto {
   @IsOptional()
   @IsString()
   @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如 11,12,36",
+    message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth?: string;
 

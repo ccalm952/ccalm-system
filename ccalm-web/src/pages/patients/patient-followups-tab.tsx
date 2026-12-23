@@ -13,11 +13,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
+import { StatusText } from "@/components/ui/status-text";
 import {
   Table,
   TableBody,
@@ -143,9 +143,17 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
                     </TableCell>
                     <TableCell>{row.doctor}</TableCell>
                     <TableCell>
-                      <Badge variant="secondary">
+                      <StatusText
+                        tone={
+                          row.status === "done"
+                            ? "primary"
+                            : row.status === "pending"
+                              ? "warning"
+                              : "muted"
+                        }
+                      >
                         {followUpStatusLabel(row.status)}
-                      </Badge>
+                      </StatusText>
                     </TableCell>
                     <TableCell className="max-w-72 truncate">
                       {row.result}
@@ -232,7 +240,7 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
           <AlertDialogHeader>
             <AlertDialogTitle>取消随访</AlertDialogTitle>
             <AlertDialogDescription>
-              确定取消 {shownCancelling?.planDate} 的随访吗？
+              确定取消{shownCancelling?.planDate}的随访吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -254,7 +262,7 @@ export function PatientFollowUpsTab({ patientId }: { patientId: number }) {
           <AlertDialogHeader>
             <AlertDialogTitle>删除随访</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除 {shownDeleting?.planDate} 的随访吗？删除后不可恢复。
+              确定删除{shownDeleting?.planDate}的随访吗？删除后不可恢复。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

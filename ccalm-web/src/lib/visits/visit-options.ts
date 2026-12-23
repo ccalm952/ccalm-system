@@ -36,6 +36,6 @@ export function visitDisplayStatusLabel(
 }
 
 export function visitTimeRange(startTime: string, endTime: string): string {
-  if (startTime && endTime) return `${startTime} - ${endTime}`;
+  if (startTime && endTime) return `${startTime}-${endTime}`;
   return startTime || endTime;
 }
