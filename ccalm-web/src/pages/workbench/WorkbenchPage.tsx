@@ -696,7 +696,7 @@ export function WorkbenchPage() {
                                   {c.lastVisitDate}
                                 </TableCell>
                                 <TableCell rowSpan={span}>
-                                  {c.daysSinceLastVisit} 天
+                                  {c.daysSinceLastVisit}天
                                 </TableCell>
                                 <TableCell rowSpan={span}>{c.doctor}</TableCell>
                               </>
@@ -842,7 +842,7 @@ export function WorkbenchPage() {
                           <TableCell>{f.applianceModel}</TableCell>
                           <TableCell>{f.lastVisitDate ?? ""}</TableCell>
                           <TableCell className="text-destructive">
-                            {f.daysSinceLastVisit} 天
+                            {f.daysSinceLastVisit}天
                           </TableCell>
                           <TableCell>{f.doctor}</TableCell>
                         </TableRow>

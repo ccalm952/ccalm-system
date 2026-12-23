@@ -42,7 +42,7 @@ export class UpdateImplantVisitDto {
   @IsOptional()
   @IsString()
   @Matches(/^$|^(?:[1-4][1-8]|[5-8][1-5])$/, {
-    message: "牙位只能填 FDI 编号，如 11、12、36",
+    message: "牙位只能填 FDI 编号，如11、12、36",
   })
   toothNo?: string | null;
 

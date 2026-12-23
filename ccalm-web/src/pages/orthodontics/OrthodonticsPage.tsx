@@ -470,7 +470,7 @@ export function OrthodonticsPage() {
                       >
                         {row.daysSinceLastVisit == null
                           ? ""
-                          : `${row.daysSinceLastVisit} 天`}
+                          : `${row.daysSinceLastVisit}天`}
                       </TableCell>
                       <TableCell className="max-w-0 min-w-0 truncate">
                         {row.remark}
@@ -664,7 +664,7 @@ export function OrthodonticsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除选中的 {selection.size} 条记录吗？
+              确定删除选中的{selection.size}条记录吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

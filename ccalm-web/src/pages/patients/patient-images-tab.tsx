@@ -203,7 +203,7 @@ export function PatientImagesTab({ patientId }: { patientId: number }) {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-muted-foreground">
-              已用 {formatStorageSize(usedBytes)}
+              已用{formatStorageSize(usedBytes)}
             </span>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -336,7 +336,7 @@ export function PatientImagesTab({ patientId }: { patientId: number }) {
                     >
                       <TimelineTitle>{item.title}</TimelineTitle>
                       <div className="text-muted-foreground">
-                        {item.count} 张
+                        {item.count}张
                       </div>
                     </button>
                   </TimelineContent>

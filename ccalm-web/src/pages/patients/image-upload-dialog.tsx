@@ -92,7 +92,7 @@ export function ImageUploadDialog({
       if (visitId !== "none") form.append("visitId", visitId);
       for (const file of files) form.append("files", file);
       await api("POST", "/patient-images", form);
-      toast.success(`已上传 ${files.length} 个文件`);
+      toast.success(`已上传${files.length}个文件`);
       onOpenChange(false);
       await onSaved();
     } catch (e) {
@@ -171,7 +171,7 @@ export function ImageUploadDialog({
           />
           {files.length ? (
             <div className="text-muted-foreground">
-              已选 {files.length} 个文件
+              已选{files.length}个文件
             </div>
           ) : null}
         </div>

@@ -1,6 +1,13 @@
 import type { Prisma } from "@prisma/client";
 
-export const PATIENT_GROUPS = ["all", "duplicate"] as const;
+export const PATIENT_GROUPS = [
+  "all",
+  "followUpDue",
+  "orthoFollowUpDue",
+  "pendingTreatment",
+  "pendingRecord",
+  "duplicate",
+] as const;
 
 export type PatientGroup = (typeof PATIENT_GROUPS)[number];
 
@@ -28,6 +35,20 @@ export function latestVisitDate(
     if (d && (latest == null || d > latest)) latest = d;
   }
   return latest;
+}
+
+/** 最近就诊倒序；没有就诊记录的排最后，同一天按创建时间、id 倒序 */
+export function sortPatientsByLastVisit<
+  T extends { id: number; createdAt: Date; lastVisitDate: string | null },
+>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => {
+    if (a.lastVisitDate !== b.lastVisitDate) {
+      if (a.lastVisitDate == null) return 1;
+      if (b.lastVisitDate == null) return -1;
+      return b.lastVisitDate.localeCompare(a.lastVisitDate);
+    }
+    return b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id;
+  });
 }
 
 export function normalizeTags(raw?: string[] | null): string[] {

@@ -24,7 +24,7 @@ import { api } from "@/lib/api";
 import { PAY_METHODS } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import { visitKindLabel } from "@/lib/visits/visit-options";
-import { StaffCombobox } from "./staff-combobox";
+import { StaffSelect } from "./staff-combobox";
 import type { PatientVisit } from "./patient-detail-types";
 
 export function CollectChargeDialog({
@@ -102,7 +102,7 @@ export function CollectChargeDialog({
         <div className="grid gap-4">
           <label className="grid gap-1.5">
             <span className="text-sm text-muted-foreground">收款医生</span>
-            <StaffCombobox
+            <StaffSelect
               pool="doctors"
               placeholder="选择医生"
               value={doctor}

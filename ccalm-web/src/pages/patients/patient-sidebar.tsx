@@ -12,7 +12,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/config/routes";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
-import { PATIENT_AUTO_GROUPS, type PatientGroup } from "@/lib/patients/groups";
+import {
+  PATIENT_AUTO_GROUPS,
+  type PatientFilter,
+  type PatientGroup,
+  patientListQuery,
+} from "@/lib/patients/groups";
 import {
   forgetRecentPatient,
   loadRecentPatients,
@@ -23,7 +28,7 @@ import { refreshPatientTags, usePatientTags } from "@/lib/patients/tags";
 import { PatientTagDialog } from "./patient-tag-dialog";
 
 export type PatientSidebarTab = "groups" | "recent";
-export type PatientFilter = { group: PatientGroup; tag: string | null };
+export type { PatientFilter } from "@/lib/patients/groups";
 
 type GroupsResponse = {
   groups: { group: PatientGroup; count: number }[];
@@ -33,10 +38,8 @@ const COLLAPSED_KEY = "patients:sidebar-collapsed";
 const LAST_DETAIL_KEY = "patients:last-detail";
 
 function patientsListUrl(filter: PatientFilter): string {
-  if (filter.tag)
-    return `${ROUTES.patients.root}?tag=${encodeURIComponent(filter.tag)}`;
-  if (filter.group === "all") return ROUTES.patients.root;
-  return `${ROUTES.patients.root}?group=${filter.group}`;
+  const query = patientListQuery(filter);
+  return query ? `${ROUTES.patients.root}?${query}` : ROUTES.patients.root;
 }
 
 function GroupLink({
@@ -78,15 +81,21 @@ function PatientLinks({
   currentId,
   extra,
   onRemove,
+  listFilter,
 }: {
   patients: RecentPatient[];
   currentId: number | null;
   extra: (p: RecentPatient) => React.ReactNode;
   onRemove?: (id: number) => void;
+  listFilter?: PatientFilter | null;
 }) {
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(
-    pathname.startsWith(`${ROUTES.patients.root}/`) ? search : "",
+    pathname.startsWith(`${ROUTES.patients.root}/`)
+      ? search
+      : listFilter
+        ? patientListQuery(listFilter)
+        : "",
   );
   params.delete("record");
   params.delete("charge");
@@ -236,7 +245,6 @@ export function PatientSidebar({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-6"
                         onClick={() => setTagDialogOpen(true)}
                       >
                         <Settings2 className="size-3.5" />
@@ -255,7 +263,7 @@ export function PatientSidebar({
                         />
                       ))}
                     {tags.some((tag) => tag.enabled) ? null : (
-                      <p className="px-2.5 py-1 text-xs text-muted-foreground">
+                      <p className="px-2.5 py-1 text-sm text-muted-foreground">
                         暂无标签，点上方设置添加
                       </p>
                     )}
@@ -268,6 +276,7 @@ export function PatientSidebar({
                     patients={recent}
                     currentId={currentId}
                     extra={(p) => p.chartNo}
+                    listFilter={activeFilter}
                     onRemove={(id) => {
                       forgetRecentPatient(id);
                       if (id === currentId) {

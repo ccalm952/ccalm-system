@@ -4,7 +4,6 @@ import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { DatePickerField } from "@/components/date-picker-field";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -56,7 +55,7 @@ import {
 } from "./plan-groups-field";
 import { PlanQuoteView } from "./plan-quote";
 import { RootCanalField } from "./root-canal-field";
-import { StaffCombobox } from "./staff-combobox";
+import { StaffSelect } from "./staff-combobox";
 import { ToothEntriesField, ToothEntriesView } from "./tooth-entries-field";
 
 /** 处置行可附带加工件勾选（不写入病历 JSON） */
@@ -286,9 +285,7 @@ export function MedicalRecordEditor({
     const completedHere = isCompletedHere(line);
     if (line.doneDate && !completedHere) {
       return (
-        <Badge variant="secondary" className="h-auto text-sm">
-          已完成{line.doneDate}
-        </Badge>
+        <span className="text-sm text-primary">已完成{line.doneDate}</span>
       );
     }
     return (
@@ -463,7 +460,7 @@ export function MedicalRecordEditor({
                   医生
                   <span className="text-destructive">*</span>
                 </FieldLabel>
-                <StaffCombobox
+                <StaffSelect
                   pool="doctors"
                   value={form.doctor}
                   onValueChange={(v) => set("doctor", v)}
@@ -471,7 +468,7 @@ export function MedicalRecordEditor({
               </Field>
               <Field>
                 <FieldLabel>配台</FieldLabel>
-                <StaffCombobox
+                <StaffSelect
                   pool="assistants"
                   value={form.nurse}
                   onValueChange={(v) => set("nurse", v)}

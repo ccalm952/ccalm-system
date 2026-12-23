@@ -13,11 +13,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
+import { StatusText } from "@/components/ui/status-text";
 import {
   Table,
   TableBody,
@@ -97,6 +97,9 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
       ]);
       setData(c);
       setVisits(v);
+      setPaying((prev) =>
+        prev ? (c.orders.find((order) => order.id === prev.id) ?? prev) : prev,
+      );
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -267,13 +270,17 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                         {formatChargeAmount(o.owed)}
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            o.state === "owing" ? "destructive" : "secondary"
+                        <StatusText
+                          tone={
+                            o.state === "settled"
+                              ? "primary"
+                              : o.state === "owing"
+                                ? "danger"
+                                : "muted"
                           }
                         >
                           {CHARGE_STATE_LABELS[o.state]}
-                        </Badge>
+                        </StatusText>
                       </TableCell>
                       <TableCell className="max-w-32 truncate">
                         {o.remark}
@@ -407,8 +414,8 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {shownConfirm?.action === "void"
-                ? `确定作废 ${shownConfirm.order.chargeDate} 的收费单吗？作废后不再计入应收和欠费。`
-                : `确定删除 ${shownConfirm?.order.chargeDate ?? ""} 的收费单吗？收款记录会一并删除。`}
+                ? `确定作废${shownConfirm.order.chargeDate}的收费单吗？作废后不再计入应收和欠费。`
+                : `确定删除${shownConfirm?.order.chargeDate ?? ""}的收费单吗？收款记录会一并删除。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

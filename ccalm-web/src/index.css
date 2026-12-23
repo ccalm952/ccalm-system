@@ -6,7 +6,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Geist Mono Variable", ui-monospace, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", monospace;
+  --font-sans:
+    "Geist Mono Variable", ui-monospace, "Microsoft YaHei", "PingFang SC",
+    "Noto Sans SC", monospace;
   --font-heading: var(--font-sans);
   --font-mono: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -95,9 +97,9 @@
   --primary-foreground: oklch(0.962 0.018 272.314);
   --secondary: oklch(0.274 0.006 286.033);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.30 0 0);
+  --muted: oklch(0.3 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.30 0 0);
+  --accent: oklch(0.3 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
@@ -112,7 +114,7 @@
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.585 0.233 277.117);
   --sidebar-primary-foreground: oklch(0.962 0.018 272.314);
-  --sidebar-accent: oklch(0.30 0 0);
+  --sidebar-accent: oklch(0.3 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
@@ -123,10 +125,10 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply antialiased bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
   }
   html {
-    @apply tabular-nums font-sans;
+    @apply font-sans tabular-nums;
   }
   ::selection {
     background: color-mix(in oklch, var(--primary) 22%, transparent);

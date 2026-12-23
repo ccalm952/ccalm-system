@@ -195,7 +195,7 @@ export function RoleSettings({
                       ) : null}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {role.permissions.length} 项权限 · {role.userCount} 人
+                      {role.permissions.length}项权限 · {role.userCount}人
                       {role.bookable ? " · 可被预约" : ""}
                       {role.assistable ? " · 可配台" : ""}
                     </span>

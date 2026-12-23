@@ -61,7 +61,7 @@ function translateOneMessage(message: string): string {
   if (m) return `${fieldLabel(m[1])}须为是/否`;
 
   m = /^(\w+) must not be less than (\d+(?:\.\d+)?)$/.exec(trimmed);
-  if (m) return `${fieldLabel(m[1])}不能小于 ${m[2]}`;
+  if (m) return `${fieldLabel(m[1])}不能小于${m[2]}`;
 
   m = /^(\w+) must match .+ regular expression$/.exec(trimmed);
   if (m) return `${fieldLabel(m[1])}格式不正确`;

@@ -35,9 +35,9 @@ export function TablePagination({
 
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-      <div>已选择 {selectedCount} 条</div>
+      <div>已选择{selectedCount}条</div>
       <div className="flex flex-wrap items-center gap-2">
-        <span>共 {total} 条</span>
+        <span>共{total}条</span>
         <Button
           type="button"
           variant="outline"
@@ -85,7 +85,7 @@ export function TablePagination({
             <SelectGroup>
               {PAGE_SIZE_OPTIONS.map((size) => (
                 <SelectItem key={size} value={String(size)}>
-                  {size} 条/页
+                  {size}条/页
                 </SelectItem>
               ))}
             </SelectGroup>

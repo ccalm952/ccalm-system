@@ -12,7 +12,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -140,9 +139,7 @@ function PlanItemStatus({
         <span className="text-muted-foreground">未开始</span>
       )}{" "}
       {item.doneDate ? (
-        <Badge variant="secondary" className="h-auto text-sm">
-          已完成{item.doneDate}
-        </Badge>
+        <span className="text-primary">已完成{item.doneDate}</span>
       ) : (
         <Button type="button" variant="outline" onClick={onWriteReturn}>
           写复诊
@@ -252,7 +249,7 @@ function PlanFollowUps({
             label: "处置",
             content: treatment.length ? (
               <div className="md:ml-[10.5rem]">
-                <ToothEntriesView entries={treatment} />
+                <ToothEntriesView entries={treatment} highlightRows />
               </div>
             ) : (
               <span className="text-muted-foreground">无处置</span>
@@ -456,10 +453,11 @@ function RecordBody({
     } else if (isEntryField(field)) {
       if (record[field].length) {
         content = (
-          <div
-            className={field === "treatment" ? "md:ml-[10.5rem]" : undefined}
-          >
-            <ToothEntriesView entries={record[field]} />
+          <div className="md:ml-[10.5rem]">
+            <ToothEntriesView
+              entries={record[field]}
+              highlightRows={field === "treatment"}
+            />
           </div>
         );
       }
@@ -552,6 +550,17 @@ export function PatientRecordsTab({
   const heldDeleting = React.useRef(deleting);
   if (deleting) heldDeleting.current = deleting;
   const shownDeleting = deleting ?? heldDeleting.current;
+  const deletingVisit =
+    shownDeleting?.visitId != null
+      ? visits.find((visit) => visit.id === shownDeleting.visitId)
+      : undefined;
+  const deletingWillRemoveVisit =
+    deletingVisit != null &&
+    !records.some(
+      (record) =>
+        record.id !== shownDeleting?.id && record.visitId === deletingVisit.id,
+    ) &&
+    !charges.some((order) => order.visitId === deletingVisit.id);
 
   const isEditing = editing != null;
   React.useEffect(() => {
@@ -570,6 +579,9 @@ export function PatientRecordsTab({
       setRecords(r);
       setVisits(v);
       setCharges(c.orders);
+      setCoursePaying((prev) =>
+        prev ? (c.orders.find((order) => order.id === prev.id) ?? prev) : prev,
+      );
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -686,7 +698,7 @@ export function PatientRecordsTab({
       );
       toast.success("已生成治疗收费单");
       if (result.unquotedCount > 0) {
-        toast.message(`${result.unquotedCount} 项治疗计划未报价，未计入收费单`);
+        toast.message(`${result.unquotedCount}项治疗计划未报价，未计入收费单`);
       }
       await load();
       setCoursePaying(result.order);
@@ -705,7 +717,7 @@ export function PatientRecordsTab({
       );
       toast.success("已按治疗计划更新收费单");
       if (result.unquotedCount > 0) {
-        toast.message(`${result.unquotedCount} 项治疗计划未报价，未计入收费单`);
+        toast.message(`${result.unquotedCount}项治疗计划未报价，未计入收费单`);
       }
       await load();
     } catch (e) {
@@ -1018,9 +1030,12 @@ export function PatientRecordsTab({
           <AlertDialogHeader>
             <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              确定删除 {shownDeleting?.visitDate} 的
+              确定删除{shownDeleting?.visitDate}的
               {shownDeleting ? medicalRecordTypeLabel(shownDeleting.type) : ""}
               吗？
+              {deletingWillRemoveVisit
+                ? "删除后，关联的就诊记录和预约也会一并删除。"
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -65,21 +65,21 @@ export const implantCompareColumns: ImplantCompareColumn[] = [
     name: "韩国 奥齿泰 SA",
     material: "纯钛",
     surface: "SA 普通",
-    healing: "6–8 周",
+    healing: "6–8周",
     catalogs: osstemCatalogs,
   },
   {
     name: "韩国 奥齿泰 CA",
     material: "纯钛",
     surface: "CA 亲水",
-    healing: "4–6 周",
+    healing: "4–6周",
     catalogs: osstemCatalogs,
   },
   {
     name: "法国 安卓健 Axiom",
     material: "钛合金",
     surface: "BCP 喷砂",
-    healing: "6–8 周",
+    healing: "6–8周",
     catalogs: [
       {
         label: "产品目录",
@@ -105,19 +105,19 @@ export const implantCompareColumns: ImplantCompareColumn[] = [
         name: "纯钛",
         material: "纯钛",
         surface: "SLA 普通",
-        healing: "6–8 周",
+        healing: "6–8周",
       },
       {
         name: "悦锆",
         material: "钛锆合金",
         surface: "SLA 普通",
-        healing: "6–8 周",
+        healing: "6–8周",
       },
       {
         name: "瑞锆",
         material: "钛锆合金",
         surface: "SLActive 亲水",
-        healing: "3–4 周",
+        healing: "3–4周",
       },
     ],
   },
@@ -125,7 +125,7 @@ export const implantCompareColumns: ImplantCompareColumn[] = [
     name: "瑞士 士卓曼 BLX",
     material: "钛锆合金",
     surface: "SLActive 亲水",
-    healing: "3–4 周",
+    healing: "3–4周",
     catalogs: [
       {
         label: "产品目录",

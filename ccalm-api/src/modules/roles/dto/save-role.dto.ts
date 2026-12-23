@@ -12,7 +12,7 @@ import {
 export class SaveRoleDto {
   @IsString()
   @MinLength(1, { message: "请填写角色名称" })
-  @MaxLength(20, { message: "角色名称最多 20 个字" })
+  @MaxLength(20, { message: "角色名称最多20个字" })
   name!: string;
 
   @IsOptional()

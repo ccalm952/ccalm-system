@@ -36,6 +36,7 @@ export const ROUTES = {
   materials: {
     implantCompare: "/materials/implant-compare",
     feeItems: "/materials/fee-items",
+    medicalPhrases: "/materials/medical-phrases",
   },
   salary: {
     root: "/salary",

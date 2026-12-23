@@ -9,7 +9,6 @@ import {
   type PlanItem,
   type PlanLine,
   planLineAmount,
-  planLineEffectiveUnitPrice,
   planLineHasDiscount,
   planLineListAmount,
   planLineQuantity,
@@ -37,8 +36,6 @@ export function PlanLineQuoteInputs({
   const quantity = planLineQuantity(line, groupTeeth);
   const amount = planLineAmount(line, groupTeeth);
   const listAmount = planLineListAmount(line, groupTeeth);
-  const effectiveUnit = planLineEffectiveUnitPrice(line, groupTeeth);
-  const hasDiscount = planLineHasDiscount(line, groupTeeth);
   const [amountDraft, setAmountDraft] = React.useState<string | null>(null);
 
   function applyAmount(nextAmount: number) {
@@ -124,11 +121,6 @@ export function PlanLineQuoteInputs({
           />
         </>
       ) : null}
-      {hasDiscount && effectiveUnit != null && amount != null ? (
-        <span className="shrink-0 text-primary tabular-nums">
-          {`折后${formatChargeAmount(effectiveUnit)}×${quantity}=${formatChargeAmount(amount)}`}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -146,7 +138,6 @@ export function PlanQuoteView({
       {item.lines.map((line, i) => {
         const lineAmount = planLineAmount(line, item.teeth);
         const qty = planLineQuantity(line, item.teeth);
-        const effectiveUnit = planLineEffectiveUnitPrice(line, item.teeth);
         const listAmount = planLineListAmount(line, item.teeth);
         const hasDiscount = planLineHasDiscount(line, item.teeth);
         return (
@@ -173,11 +164,9 @@ export function PlanQuoteView({
                   <span>
                     {`${formatChargeAmount(line.unitPrice)}×${qty}=${formatChargeAmount(listAmount)}`}
                   </span>
-                  {hasDiscount &&
-                  effectiveUnit != null &&
-                  lineAmount != null ? (
+                  {hasDiscount && lineAmount != null ? (
                     <span className="text-primary">
-                      {`折后${formatChargeAmount(effectiveUnit)}×${qty}=${formatChargeAmount(lineAmount)}`}
+                      {`折后${formatChargeAmount(lineAmount)}`}
                     </span>
                   ) : null}
                 </>
@@ -186,7 +175,7 @@ export function PlanQuoteView({
                 <span className="text-foreground">{line.remark.trim()}</span>
               ) : null}
               {line.doneDate && !renderLineExtra ? (
-                <span className="text-foreground">已完成{line.doneDate}</span>
+                <span className="text-primary">已完成{line.doneDate}</span>
               ) : null}
               {renderLineExtra?.(line, i)}
             </span>

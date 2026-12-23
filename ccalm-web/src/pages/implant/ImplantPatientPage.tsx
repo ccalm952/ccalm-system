@@ -375,7 +375,7 @@ export function ImplantPatientPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>确认删除</AlertDialogTitle>
                     <AlertDialogDescription>
-                      确定删除选中的 {selection.size}{" "}
+                      确定删除选中的{selection.size}
                       名患者吗？将同时删除其全部种植就诊与牙位记录。
                     </AlertDialogDescription>
                   </AlertDialogHeader>
@@ -398,7 +398,7 @@ export function ImplantPatientPage() {
             <ScrollArea className="w-full max-w-full [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible">
               {/*
                 与 max-w-7xl（80rem=1280px）栏宽对齐：表最小宽度 = 1280 − 40 = 1240
-                （Card 内容区左右各 20px 共 40px）
+                （Card 内容区左右各20px 共40px）
               */}
               <Table className="w-full min-w-[1240px] table-fixed border-collapse">
                 <colgroup>

@@ -11,7 +11,7 @@ export function formatImplantPhase2Remark(
   if (!raw || !/^\d+$/.test(raw)) return "";
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) return "";
-  return `术后 ${n} 个月复查`;
+  return `术后${n}个月复查`;
 }
 
 /** 是否为种植流程可覆盖的病历备注（含旧标记与历史「五个月二期」等） */
@@ -164,7 +164,7 @@ function formatStage1TreatmentLine(tooth: ImplantToothFields): string {
   const model = tooth.implantModel?.trim().replace(/,/g, "，") ?? "";
   const graft = fieldEmrText(tooth.graft);
   return [
-    `局麻下 ${toothNo} 种植一期`,
+    `局麻下${toothNo}种植一期`,
     brand,
     model,
     graft,
@@ -192,18 +192,18 @@ function formatTemplateTreatmentLine(
       return formatStage1TreatmentLine({ ...tooth, toothNo });
     case "stage2_healing": {
       const body = [
-        spec ? `原植体 ${spec}` : "",
+        spec ? `原植体${spec}` : "",
         abutmentText ? `安装${abutmentText}` : "",
       ]
         .filter(Boolean)
         .join("，");
       const base = body
-        ? `局麻下 ${toothNo} 种植二期：${body}，软组织成形，缝合；拍片确认就位。`
-        : `局麻下 ${toothNo} 种植二期：软组织成形，缝合；拍片确认就位。`;
+        ? `局麻下${toothNo}种植二期：${body}，软组织成形，缝合；拍片确认就位。`
+        : `局麻下${toothNo}种植二期：软组织成形，缝合；拍片确认就位。`;
       return graft ? `${base}（${graft}）` : base;
     }
     case "suture": {
-      const base = `${toothNo} 拆线，创面愈合可。`;
+      const base = `${toothNo}拆线，创面愈合可。`;
       return graft ? `${base}（${graft}）` : base;
     }
     default:
@@ -238,7 +238,7 @@ function stage1Advice(phase2Months?: string | number | null): string {
   const raw = phase2Months == null ? "" : String(phase2Months).trim();
   const n = raw && /^\d+$/.test(raw) ? Number(raw) : DEFAULT_PHASE2_MONTHS;
   const months = Number.isFinite(n) && n >= 0 ? n : DEFAULT_PHASE2_MONTHS;
-  return `咬紧纱布 30 分钟后吐出，24 小时内不漱口刷牙，术后 24 小时内冷敷，48 小时后改热敷，遵医嘱口服抗生素及止痛药，7 天后拆线，术区避免受力，勿佩戴原活动义齿压迫术区，术后 ${months} 个月复查，如出现剧烈疼痛，明显肿胀，出血不止或发热及时就诊。`;
+  return `咬紧纱布30分钟后吐出，24小时内不漱口刷牙，术后24小时内冷敷，48小时后改热敷，遵医嘱口服抗生素及止痛药，7天后拆线，术区避免受力，勿佩戴原活动义齿压迫术区，术后${months}个月复查，如出现剧烈疼痛，明显肿胀，出血不止或发热及时就诊。`;
 }
 
 export function buildImplantAdvice(

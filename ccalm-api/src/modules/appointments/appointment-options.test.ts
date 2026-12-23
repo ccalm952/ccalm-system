@@ -50,16 +50,16 @@ describe("slotDurationError", () => {
     expect(slotDurationError("08:37", "09:07")).toBeNull();
   });
   it("23 分钟拒绝", () => {
-    expect(slotDurationError("08:37", "09:00")).toContain("15 分钟");
+    expect(slotDurationError("08:37", "09:00")).toContain("15分钟");
   });
   it("短于 15 分钟拒绝", () => {
-    expect(slotDurationError("09:00", "09:10")).toContain("15 分钟");
+    expect(slotDurationError("09:00", "09:10")).toContain("15分钟");
   });
   it("超过 120 分钟拒绝", () => {
-    expect(slotDurationError("09:00", "11:15")).toContain("15 分钟");
+    expect(slotDurationError("09:00", "11:15")).toContain("15分钟");
   });
   it("结束早于开始拒绝", () => {
-    expect(slotDurationError("10:00", "09:00")).toContain("15 分钟");
+    expect(slotDurationError("10:00", "09:00")).toContain("15分钟");
   });
 });
 

@@ -48,6 +48,11 @@ export class SaveChargeOrderDto {
   @IsInt()
   visitId?: number | null;
 
+  /** 保存收费单时按收费日期新建就诊 */
+  @IsOptional()
+  @IsBoolean()
+  createVisit?: boolean;
+
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收费日期格式无效" })
   chargeDate!: string;
 
@@ -123,6 +128,34 @@ export class AddChargePaymentDto {
   @Type(() => Number)
   @IsInt()
   visitId?: number | null;
+
+  /** 没有可关联的就诊时，按收款日期新建就诊 */
+  @IsOptional()
+  @IsBoolean()
+  createVisit?: boolean;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "就诊日期格式无效" })
+  visitDate?: string;
+
+  @IsOptional()
+  @Matches(/^(\d{2}:\d{2})?$/, { message: "就诊时间格式无效" })
+  visitTime?: string;
+}
+
+export class UpdateChargePaymentVisitDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  visitId?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  createVisit?: boolean;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "就诊日期格式无效" })
+  visitDate?: string;
 }
 
 export class VoidChargeOrderDto {

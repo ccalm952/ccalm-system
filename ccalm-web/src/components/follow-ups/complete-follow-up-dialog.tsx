@@ -94,7 +94,7 @@ export function CompleteFollowUpDialog({
           {shownFollowUp ? (
             <DialogDescription>
               {shownFollowUp.name} · {followUpTypeLabel(shownFollowUp.type)} ·
-              计划 {shownFollowUp.planDate}
+              计划{shownFollowUp.planDate}
             </DialogDescription>
           ) : null}
         </DialogHeader>

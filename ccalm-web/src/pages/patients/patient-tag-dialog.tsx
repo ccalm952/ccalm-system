@@ -1,8 +1,8 @@
 import * as React from "react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StatusText } from "@/components/ui/status-text";
 import {
   Dialog,
   DialogContent,
@@ -174,10 +174,12 @@ export function PatientTagDialog({
                     ) : null}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {tag.count} 位患者
+                    {tag.count}位患者
                   </div>
                 </div>
-                {tag.enabled ? null : <Badge variant="outline">已停用</Badge>}
+                {tag.enabled ? null : (
+                  <StatusText tone="muted">已停用</StatusText>
+                )}
                 {deletingId === tag.id ? (
                   <>
                     <span className="text-xs text-muted-foreground">

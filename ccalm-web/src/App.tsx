@@ -123,6 +123,12 @@ const FeeItemsPage = lazy(() =>
   })),
 );
 
+const MedicalPhrasesPage = lazy(() =>
+  import("./pages/medical-phrases/MedicalPhrasesPage").then((m) => ({
+    default: m.MedicalPhrasesPage,
+  })),
+);
+
 const RevenueReportPage = lazy(() =>
   import("./pages/reports/RevenueReportPage").then((m) => ({
     default: m.RevenueReportPage,
@@ -299,6 +305,7 @@ function App() {
               />
               <Route path="implant-compare" element={<ImplantComparePage />} />
               <Route path="fee-items" element={<FeeItemsPage />} />
+              <Route path="medical-phrases" element={<MedicalPhrasesPage />} />
             </Route>
 
             <Route path="reports">

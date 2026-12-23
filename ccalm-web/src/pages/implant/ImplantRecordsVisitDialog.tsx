@@ -41,7 +41,7 @@ import {
   formatImplantPhase2Remark,
 } from "@/lib/implant/emr-templates";
 import { parseTeethStrict } from "@/lib/tooth-fdi";
-import { StaffCombobox } from "@/pages/patients/staff-combobox";
+import { StaffCombobox, StaffSelect } from "@/pages/patients/staff-combobox";
 
 import {
   ToothBrandCombobox,
@@ -211,7 +211,7 @@ function ToothRows<T extends ToothLine>({
                 <Field orientation="vertical">
                   <FieldContent>
                     <Input
-                      placeholder="如 16"
+                      placeholder="如16"
                       inputMode="numeric"
                       maxLength={2}
                       aria-label={addAriaLabels ? "牙位" : undefined}
@@ -643,7 +643,7 @@ export function ImplantRecordsVisitDialog({
           tooth.toothNo.trim() !== "" && !FDI_TOOTH.test(tooth.toothNo.trim()),
       )
     ) {
-      return toast.warning("牙位只能填 FDI 编号，如 11,12,36");
+      return toast.warning("牙位只能填 FDI 编号，如11,12,36");
     }
     const inventoryError = inventoryValidation(payloadTeeth, modelsByBrand);
     if (inventoryError) return toast.warning(inventoryError);
@@ -700,7 +700,7 @@ export function ImplantRecordsVisitDialog({
           tooth.toothNo.trim() !== "" && !FDI_TOOTH.test(tooth.toothNo.trim()),
       )
     ) {
-      return toast.warning("牙位只能填 FDI 编号，如 11,12,36");
+      return toast.warning("牙位只能填 FDI 编号，如11,12,36");
     }
     const inventoryError = inventoryValidation(payloadTeeth, modelsByBrand);
     if (inventoryError) return toast.warning(inventoryError);
@@ -868,7 +868,7 @@ export function ImplantRecordsVisitDialog({
                     </Field>
                     <Field orientation="vertical">
                       <FieldContent>
-                        <StaffCombobox
+                        <StaffSelect
                           pool="doctors"
                           value={editForm.doctor}
                           onValueChange={(v) =>
@@ -1049,7 +1049,7 @@ export function ImplantRecordsVisitDialog({
                     </Field>
                     <Field orientation="vertical">
                       <FieldContent>
-                        <StaffCombobox
+                        <StaffSelect
                           pool="doctors"
                           value={doctor}
                           onValueChange={setDoctor}
