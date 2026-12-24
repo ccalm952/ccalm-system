@@ -207,7 +207,7 @@ export function EkqyImportDialog({
                 </p>
                 <p>
                   将写入病历{preview.records}、计划项{preview.planItems}、收费
-                  {preview.charges}、收款{preview.payments}笔
+                  {preview.charges}、收费{preview.payments} 笔
                 </p>
               </div>
             ) : null}

@@ -1,7 +1,7 @@
 export type RevenueGranularity = "day" | "week" | "month";
 
 export type RevenueSummary = {
-  /** 期间实收（按收款日期） */
+  /** 期间实收（按收费日期） */
   received: number;
   /** 期间开单应收（按开单日期） */
   receivable: number;
@@ -33,7 +33,6 @@ export type RevenueOrder = {
   chargeDate: string;
   patientId: number;
   patientName: string;
-  doctor: string;
   items: string[];
   receivable: number;
   paid: number;

@@ -26,6 +26,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { ROUTES } from "@/config/routes";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
+import { can } from "@/lib/permissions";
+import { useAuth } from "@/lib/use-auth";
 import {
   forgetRecentPatient,
   rememberRecentPatient,
@@ -73,7 +75,14 @@ export function PatientDetailPage() {
   const backHref = listQuery.toString()
     ? `${ROUTES.patients.root}?${listQuery.toString()}`
     : ROUTES.patients.root;
-  const tab = parseTab(searchParams.get("tab"));
+  const { me } = useAuth();
+  const canViewCharge = can(me, "charge.view");
+  const visibleTabs = TABS.filter(
+    (t) => t.value !== "charges" || canViewCharge,
+  );
+  const requestedTab = parseTab(searchParams.get("tab"));
+  const tab =
+    requestedTab === "charges" && !canViewCharge ? "info" : requestedTab;
   const focusRecord = Number(searchParams.get("record"));
   const focusVisit = Number(searchParams.get("visit"));
   const [patient, setPatient] = React.useState<PatientDetail | null>(null);
@@ -191,7 +200,7 @@ export function PatientDetailPage() {
             </Card>
 
             <div className="flex flex-wrap items-center gap-2">
-              {TABS.map((t) => (
+              {visibleTabs.map((t) => (
                 <Button
                   key={t.value}
                   type="button"

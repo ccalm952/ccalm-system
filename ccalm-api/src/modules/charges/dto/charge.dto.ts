@@ -53,7 +53,7 @@ export class SaveChargeOrderDto {
   @IsBoolean()
   createVisit?: boolean;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收费日期格式无效" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "开单日期格式无效" })
   chargeDate!: string;
 
   @IsOptional()
@@ -81,6 +81,35 @@ export class SaveChargeOrderDto {
   payMethod?: string;
 }
 
+export class UpdateChargeOrderDto {
+  @Type(() => Number)
+  @IsInt()
+  patientId!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  visitId?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  createVisit?: boolean;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "开单日期格式无效" })
+  chargeDate!: string;
+
+  @IsOptional()
+  @IsString()
+  remark?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1, { message: "请至少添加一个收费项目" })
+  @ValidateNested({ each: true })
+  @Type(() => ChargeItemDto)
+  items?: ChargeItemDto[];
+}
+
 export class CollectChargeDto {
   @Type(() => Number)
   @IsInt()
@@ -103,7 +132,7 @@ export class CollectChargeDto {
   @IsString()
   method?: string;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收款日期格式无效" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收费日期格式无效" })
   paidAt!: string;
 }
 
@@ -113,15 +142,15 @@ export class AddChargePaymentDto {
   @Min(0.01)
   amount!: number;
 
-  @IsOptional()
   @IsString()
-  doctor?: string;
+  @MinLength(1, { message: "请选择收费医生" })
+  doctor!: string;
 
   @IsOptional()
   @IsString()
   method?: string;
 
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收款日期格式无效" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收费日期格式无效" })
   paidAt!: string;
 
   @IsOptional()
@@ -129,7 +158,7 @@ export class AddChargePaymentDto {
   @IsInt()
   visitId?: number | null;
 
-  /** 没有可关联的就诊时，按收款日期新建就诊 */
+  /** 没有可关联的就诊时，按收费日期新建就诊 */
   @IsOptional()
   @IsBoolean()
   createVisit?: boolean;
@@ -146,6 +175,25 @@ export class AddChargePaymentDto {
 export class UpdateChargePaymentVisitDto {
   @IsOptional()
   @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amount?: number;
+
+  @IsOptional()
+  @IsString()
+  method?: string;
+
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "收费日期格式无效" })
+  paidAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1, { message: "请选择收费医生" })
+  doctor?: string;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsInt()
   visitId?: number | null;
 
@@ -156,10 +204,4 @@ export class UpdateChargePaymentVisitDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "就诊日期格式无效" })
   visitDate?: string;
-}
-
-export class VoidChargeOrderDto {
-  @IsOptional()
-  @IsBoolean()
-  confirmed?: boolean;
 }

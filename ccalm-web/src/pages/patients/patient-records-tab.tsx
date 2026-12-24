@@ -19,6 +19,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { formatChargeAmount, sumMoney } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
+import { can } from "@/lib/permissions";
+import { useAuth } from "@/lib/use-auth";
 import {
   isEntryField,
   medicalRecordFieldLabel,
@@ -526,6 +528,9 @@ export function PatientRecordsTab({
   focusVisitId?: number | null;
   onEditingChange: (editing: boolean) => void;
 }) {
+  const { me } = useAuth();
+  const canViewCharge = can(me, "charge.view");
+  const canEditCharge = can(me, "charge.edit");
   const [records, setRecords] = React.useState<MedicalRecord[]>([]);
   const [visits, setVisits] = React.useState<PatientVisit[]>([]);
   const [charges, setCharges] = React.useState<ChargeOrder[]>([]);
@@ -554,8 +559,13 @@ export function PatientRecordsTab({
     shownDeleting?.visitId != null
       ? visits.find((visit) => visit.id === shownDeleting.visitId)
       : undefined;
+  const deletingHasCharge =
+    deletingVisit != null &&
+    (deletingVisit.chargeOrderIds.length > 0 ||
+      (deletingVisit.paidAmount ?? 0) > 0);
   const deletingWillRemoveVisit =
     deletingVisit != null &&
+    !deletingHasCharge &&
     !records.some(
       (record) =>
         record.id !== shownDeleting?.id && record.visitId === deletingVisit.id,
@@ -574,7 +584,9 @@ export function PatientRecordsTab({
       const [r, v, c] = await Promise.all([
         api<MedicalRecord[]>("GET", `/medical-records?patientId=${patientId}`),
         api<PatientVisit[]>("GET", `/visits?patientId=${patientId}`),
-        api<ChargesResponse>("GET", `/charges?patientId=${patientId}`),
+        canViewCharge
+          ? api<ChargesResponse>("GET", `/charges?patientId=${patientId}`)
+          : Promise.resolve({ orders: [] as ChargeOrder[] }),
       ]);
       setRecords(r);
       setVisits(v);
@@ -587,7 +599,7 @@ export function PatientRecordsTab({
     } finally {
       setLoading(false);
     }
-  }, [patientId]);
+  }, [patientId, canViewCharge]);
 
   React.useEffect(() => {
     void load();
@@ -759,7 +771,9 @@ export function PatientRecordsTab({
   }
   const courseOrderByVisit = new Map<number, ChargeOrder>();
   for (const o of charges) {
-    if (o.isCourse && o.visitId != null) courseOrderByVisit.set(o.visitId, o);
+    if (o.isCourse && o.visitId != null && o.status !== "void") {
+      courseOrderByVisit.set(o.visitId, o);
+    }
   }
   const allExpanded =
     timeline.length > 0 && timeline.every((r) => expanded.has(r.id));
@@ -875,15 +889,15 @@ export function PatientRecordsTab({
                             配台:{formatStaffNames(record.nurse)}
                           </span>
                         ) : null}
-                        {courseOrder ? (
+                        {canViewCharge && courseOrder ? (
                           <CourseChargeSummary order={courseOrder} />
                         ) : null}
-                        {courseOrder?.planDirty ? (
+                        {canViewCharge && courseOrder?.planDirty ? (
                           <span className="flex h-5 items-center text-sm font-medium whitespace-nowrap text-amber-700">
                             计划已修改，待同步
                           </span>
                         ) : null}
-                        {!courseOrder && quotedTotal > 0 ? (
+                        {canViewCharge && !courseOrder && quotedTotal > 0 ? (
                           <span className="flex h-5 items-center text-muted-foreground tabular-nums">
                             治疗报价:{formatChargeAmount(quotedTotal)}
                           </span>
@@ -897,26 +911,25 @@ export function PatientRecordsTab({
                         >
                           {isOpen ? "收起" : "展开详情"}
                         </Button>
-                        {isFirstType(record) &&
+                        {canViewCharge &&
+                        isFirstType(record) &&
                         record.treatmentPlan.length > 0 ? (
                           courseOrder ? (
                             <>
                               <Button
                                 type="button"
                                 variant={
-                                  courseOrder.owed > 0 &&
-                                  courseOrder.status !== "void"
+                                  canEditCharge && courseOrder.owed > 0
                                     ? "default"
                                     : "secondary"
                                 }
                                 onClick={() => setCoursePaying(courseOrder)}
                               >
-                                {courseOrder.owed > 0 &&
-                                courseOrder.status !== "void"
-                                  ? "收款"
-                                  : "收款记录"}
+                                {canEditCharge && courseOrder.owed > 0
+                                  ? "收费"
+                                  : "收费明细"}
                               </Button>
-                              {courseOrder.status !== "void" ? (
+                              {canEditCharge ? (
                                 <Button
                                   type="button"
                                   variant="secondary"
@@ -926,7 +939,7 @@ export function PatientRecordsTab({
                                 </Button>
                               ) : null}
                             </>
-                          ) : (
+                          ) : canEditCharge ? (
                             <Button
                               type="button"
                               disabled={
@@ -945,7 +958,7 @@ export function PatientRecordsTab({
                                   ? "待报价"
                                   : "生成收费单"}
                             </Button>
-                          )
+                          ) : null
                         ) : null}
                         {isFirstType(record) ? (
                           <Button
@@ -1033,9 +1046,11 @@ export function PatientRecordsTab({
               确定删除{shownDeleting?.visitDate}的
               {shownDeleting ? medicalRecordTypeLabel(shownDeleting.type) : ""}
               吗？
-              {deletingWillRemoveVisit
-                ? "删除后，关联的就诊记录和预约也会一并删除。"
-                : ""}
+              {deletingHasCharge
+                ? "该就诊已关联收费，请先处理相关收费后再删除病历。"
+                : deletingWillRemoveVisit
+                  ? "删除后，关联的就诊记录和预约也会一并删除。"
+                  : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1078,6 +1093,7 @@ export function PatientRecordsTab({
         }}
         order={coursePaying}
         visits={visits}
+        canEdit={canEditCharge}
         onSaved={load}
       />
     </div>

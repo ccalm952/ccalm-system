@@ -14,10 +14,15 @@ import {
   roundMoney,
   sumMoney,
 } from "./charge-calc";
-import { courseChargeItems, courseChargeItemsEqual } from "./course-charge";
+import {
+  courseChargeItems,
+  courseChargeItemsChanged,
+  courseChargeItemsEqual,
+} from "./course-charge";
 import {
   AddChargePaymentDto,
   SaveChargeOrderDto,
+  UpdateChargeOrderDto,
   UpdateChargePaymentVisitDto,
 } from "./dto/charge.dto";
 
@@ -42,7 +47,6 @@ function mapOrder(o: OrderWithDetail, planDirty = false) {
     isCourse: o.isCourse,
     planDirty,
     chargeDate: o.chargeDate,
-    doctor: o.doctor,
     status: o.status,
     state: chargeState(o.status, o.receivable, paid),
     receivable: o.receivable,
@@ -145,7 +149,7 @@ export class ChargesService {
 
   /** 项目名称取自收费项目目录；未关联目录的项目只能是原单里已有的 */
   private async itemsData(
-    dto: SaveChargeOrderDto,
+    dto: Pick<SaveChargeOrderDto, "items">,
     existingNames: string[] = [],
   ) {
     const ids = [
@@ -189,7 +193,7 @@ export class ChargesService {
     return visitId;
   }
 
-  /** 收款必须挂到已有就诊，或按收款日期新建一条已完成就诊 */
+  /** 收费必须挂到已有就诊，或按收费日期新建一条已完成就诊 */
   private async resolvePaymentVisit(
     tx: Prisma.TransactionClient,
     patientId: number,
@@ -228,7 +232,7 @@ export class ChargesService {
           status: "completed",
           doctor,
           completedAt: now,
-          remark: "由收款创建",
+          remark: "由收费创建",
         },
       });
       await tx.appointment.create({
@@ -241,7 +245,7 @@ export class ChargesService {
           kind,
           status: "completed",
           doctor,
-          remark: "由收款创建",
+          remark: "由收费创建",
           source: "walk_in",
           completedAt: now,
         },
@@ -271,7 +275,7 @@ export class ChargesService {
       throw new BadRequestException("实收不能超过应收");
     }
     if (paidAmount > 0 && !dto.createVisit && dto.visitId == null) {
-      throw new BadRequestException("收款必须关联就诊或新建就诊");
+      throw new BadRequestException("收费必须关联就诊或新建就诊");
     }
     const order = await this.prisma.$transaction(async (tx) => {
       const visitId = dto.createVisit
@@ -287,7 +291,6 @@ export class ChargesService {
           patientId: dto.patientId,
           visitId,
           chargeDate: dto.chargeDate,
-          doctor: dto.doctor?.trim() ?? "",
           remark: dto.remark?.trim() ?? "",
           receivable,
           items: { create: items },
@@ -326,7 +329,7 @@ export class ChargesService {
     return record;
   }
 
-  /** 以初诊病历为一个治疗，按治疗计划报价生成一张收费单；后续只分次收款 */
+  /** 以初诊病历为一个治疗，按治疗计划报价生成一张收费单；后续只分次收费 */
   async createForCourse(recordId: number) {
     const record = await this.courseRecord(recordId);
     if (record.visitId == null) {
@@ -335,7 +338,11 @@ export class ChargesService {
       );
     }
     const existing = await this.prisma.chargeOrder.findFirst({
-      where: { visitId: record.visitId, isCourse: true },
+      where: {
+        visitId: record.visitId,
+        isCourse: true,
+        status: { not: "void" },
+      },
     });
     if (existing) throw new BadRequestException("该治疗已生成收费单");
     const { items, unquotedCount, receivable } = courseChargeItems(
@@ -349,8 +356,7 @@ export class ChargesService {
         patientId: record.patientId,
         visitId: record.visitId,
         isCourse: true,
-        chargeDate: dayjs().format("YYYY-MM-DD"),
-        doctor: record.doctor,
+        chargeDate: await this.initialVisitDate(record.visitId),
         receivable,
         items: { create: items },
       },
@@ -364,13 +370,15 @@ export class ChargesService {
       throw new BadRequestException("初诊病历还没有关联就诊，不能同步收费单");
     }
     const order = await this.prisma.chargeOrder.findFirst({
-      where: { visitId: record.visitId, isCourse: true },
+      where: {
+        visitId: record.visitId,
+        isCourse: true,
+        status: { not: "void" },
+      },
       include: orderInclude,
+      orderBy: { id: "desc" },
     });
     if (!order) throw new NotFoundException("该治疗还没有收费单");
-    if (order.status === "void") {
-      throw new BadRequestException("已作废的收费单不能同步");
-    }
     const { items, unquotedCount, receivable } = courseChargeItems(
       record.planItems,
     );
@@ -379,7 +387,9 @@ export class ChargesService {
     }
     const paid = sumMoney(order.payments.map((p) => p.amount));
     if (receivable < paid) {
-      throw new BadRequestException("新总价低于已收金额，请先处理退款");
+      throw new BadRequestException(
+        "新总价低于已收金额，请先删除或调减已收费金额",
+      );
     }
     const updated = await this.prisma.$transaction(async (tx) => {
       await tx.chargeItem.deleteMany({ where: { orderId: order.id } });
@@ -391,7 +401,7 @@ export class ChargesService {
     });
     return { order: mapOrder(updated), unquotedCount };
   }
-  /** 按就诊收款：找到该就诊对应的初诊病历，记到其治疗收费单上 */
+  /** 按就诊收费：找到该就诊对应的初诊病历，记到其治疗收费单上 */
   async collectByVisit(dto: {
     patientId: number;
     visitId: number;
@@ -412,8 +422,13 @@ export class ChargesService {
       throw new BadRequestException("初诊病历还没有关联就诊，不能收费");
     }
     let order = await this.prisma.chargeOrder.findFirst({
-      where: { visitId: initial.visitId, isCourse: true },
+      where: {
+        visitId: initial.visitId,
+        isCourse: true,
+        status: { not: "void" },
+      },
       include: orderInclude,
+      orderBy: { id: "desc" },
     });
     if (!order) {
       const { items, unquotedCount, receivable } = courseChargeItems(
@@ -431,8 +446,7 @@ export class ChargesService {
           patientId: dto.patientId,
           visitId: initial.visitId,
           isCourse: true,
-          chargeDate: dto.paidAt,
-          doctor: initial.doctor,
+          chargeDate: await this.initialVisitDate(initial.visitId),
           receivable,
           items: { create: items },
         },
@@ -442,7 +456,11 @@ export class ChargesService {
     const paid = sumMoney(order.payments.map((p) => p.amount));
     const owed = roundMoney(order.receivable - paid);
     if (dto.amount > owed) {
-      throw new BadRequestException("收款金额不能超过欠费");
+      throw new BadRequestException("收费金额不能超过欠费");
+    }
+    const doctor = dto.doctor?.trim() || visit.doctor;
+    if (!doctor) {
+      throw new BadRequestException("请选择收费医生");
     }
     const updated = await this.prisma.chargeOrder.update({
       where: { id: order.id },
@@ -451,7 +469,7 @@ export class ChargesService {
           create: {
             amount: dto.amount,
             method: dto.method?.trim() ?? "",
-            doctor: dto.doctor?.trim() || visit.doctor,
+            doctor,
             paidAt: dto.paidAt,
             visitId: visit.id,
           },
@@ -502,6 +520,19 @@ export class ChargesService {
       },
     });
   }
+  private async initialVisitDate(visitId: number) {
+    const visit = await this.prisma.patientVisit.findUnique({
+      where: { id: visitId },
+      select: { visitDate: true },
+    });
+    if (!visit) {
+      throw new BadRequestException(
+        "初诊病历还没有关联就诊，不能生成治疗收费单",
+      );
+    }
+    return visit.visitDate;
+  }
+
   private async findOrder(id: number) {
     const order = await this.prisma.chargeOrder.findUnique({
       where: { id },
@@ -511,7 +542,7 @@ export class ChargesService {
     return order;
   }
 
-  async update(id: number, dto: SaveChargeOrderDto) {
+  async update(id: number, dto: UpdateChargeOrderDto) {
     const existing = await this.findOrder(id);
     if (existing.patientId !== dto.patientId) {
       throw new BadRequestException("收费单不属于该患者");
@@ -519,8 +550,40 @@ export class ChargesService {
     if (existing.status === "void") {
       throw new BadRequestException("已作废的收费单不能修改");
     }
+    if (existing.isCourse) {
+      if (dto.createVisit) {
+        throw new BadRequestException("治疗收费单不能更改关联就诊");
+      }
+      if (dto.visitId !== undefined && dto.visitId !== existing.visitId) {
+        throw new BadRequestException("治疗收费单不能更改关联就诊");
+      }
+      if (dto.items && courseChargeItemsChanged(dto.items, existing.items)) {
+        throw new BadRequestException(
+          "治疗收费单的项目请在治疗计划中修改后同步",
+        );
+      }
+      if (dto.chargeDate !== existing.chargeDate) {
+        throw new BadRequestException("治疗收费单的开单日期不能单独修改");
+      }
+      const order = await this.prisma.chargeOrder.update({
+        where: { id },
+        data: {
+          remark: dto.remark?.trim() ?? "",
+        },
+        include: orderInclude,
+      });
+      return mapOrder(order);
+    }
+    if (!dto.items?.length) {
+      const order = await this.prisma.chargeOrder.update({
+        where: { id },
+        data: { remark: dto.remark?.trim() ?? "" },
+        include: orderInclude,
+      });
+      return mapOrder(order);
+    }
     const { items, receivable } = await this.itemsData(
-      dto,
+      { items: dto.items },
       existing.items.map((i) => i.name),
     );
     const paid = sumMoney(existing.payments.map((p) => p.amount));
@@ -533,7 +596,7 @@ export class ChargesService {
             tx,
             dto.patientId,
             { createVisit: true, visitDate: dto.chargeDate },
-            dto.doctor?.trim() ?? "",
+            "",
           )
         : await this.checkVisit(dto.patientId, dto.visitId);
       await tx.chargeItem.deleteMany({ where: { orderId: id } });
@@ -542,7 +605,6 @@ export class ChargesService {
         data: {
           visitId,
           chargeDate: dto.chargeDate,
-          doctor: dto.doctor?.trim() ?? "",
           remark: dto.remark?.trim() ?? "",
           receivable,
           items: { create: items },
@@ -556,29 +618,29 @@ export class ChargesService {
   async addPayment(id: number, dto: AddChargePaymentDto) {
     const existing = mapOrder(await this.findOrder(id));
     if (existing.status === "void") {
-      throw new BadRequestException("已作废的收费单不能收款");
+      throw new BadRequestException("已作废的收费单不能收费");
     }
     const amount = roundMoney(dto.amount);
     if (amount > existing.owed) {
-      throw new BadRequestException("收款金额不能超过欠费");
+      throw new BadRequestException("收费金额不能超过欠费");
+    }
+    const doctor = dto.doctor.trim();
+    if (!doctor) {
+      throw new BadRequestException("请选择收费医生");
     }
     await this.prisma.$transaction(async (tx) => {
       const visitId = await this.resolvePaymentVisit(
         tx,
         existing.patientId,
         dto,
-        dto.doctor?.trim() ?? "",
+        doctor,
       );
-      const visit = await tx.patientVisit.findUnique({
-        where: { id: visitId },
-        select: { doctor: true },
-      });
       await tx.chargePayment.create({
         data: {
           orderId: id,
           amount,
           method: dto.method?.trim() ?? "",
-          doctor: dto.doctor?.trim() || visit?.doctor || "",
+          doctor,
           paidAt: dto.paidAt,
           visitId,
         },
@@ -594,23 +656,50 @@ export class ChargesService {
   ) {
     const order = await this.findOrder(orderId);
     if (order.status === "void") {
-      throw new BadRequestException("已作废的收费单不能修改收款");
+      throw new BadRequestException("已作废的收费单不能修改收费");
     }
     const payment = await this.prisma.chargePayment.findFirst({
       where: { id: paymentId, orderId },
-      select: { id: true, doctor: true },
+      select: {
+        id: true,
+        doctor: true,
+        amount: true,
+        method: true,
+        paidAt: true,
+      },
     });
-    if (!payment) throw new NotFoundException("收款记录不存在");
+    if (!payment) throw new NotFoundException("收费明细不存在");
+    const doctor =
+      dto.doctor !== undefined ? dto.doctor.trim() : (payment.doctor ?? "");
+    if (!doctor) {
+      throw new BadRequestException("请选择收费医生");
+    }
+    const amount =
+      dto.amount !== undefined ? roundMoney(dto.amount) : payment.amount;
+    if (amount <= 0) {
+      throw new BadRequestException("请填写收费金额");
+    }
+    const paidOthers = sumMoney(
+      order.payments
+        .filter((item) => item.id !== paymentId)
+        .map((item) => item.amount),
+    );
+    if (amount > roundMoney(order.receivable - paidOthers)) {
+      throw new BadRequestException("收费金额不能超过欠费");
+    }
+    const method =
+      dto.method !== undefined ? dto.method.trim() : (payment.method ?? "");
+    const paidAt = dto.paidAt ?? payment.paidAt;
     const updated = await this.prisma.$transaction(async (tx) => {
       const visitId = await this.resolvePaymentVisit(
         tx,
         order.patientId,
         dto,
-        payment.doctor ?? "",
+        doctor,
       );
       await tx.chargePayment.update({
         where: { id: paymentId },
-        data: { visitId },
+        data: { visitId, doctor, amount, method, paidAt },
       });
       return tx.chargeOrder.findUniqueOrThrow({
         where: { id: orderId },
@@ -620,18 +709,49 @@ export class ChargesService {
     return mapOrder(updated);
   }
 
-  async voidOrder(id: number) {
-    await this.findOrder(id);
-    await this.prisma.chargeOrder.update({
-      where: { id },
-      data: { status: "void" },
-    });
-    return mapOrder(await this.findOrder(id));
-  }
-
   async remove(id: number) {
-    await this.findOrder(id);
+    const existing = await this.findOrder(id);
+    if (existing.payments.length) {
+      throw new BadRequestException(
+        "已有收费明细的收费单不能删除，请先删除收费明细",
+      );
+    }
     await this.prisma.chargeOrder.delete({ where: { id } });
     return { ok: true };
+  }
+
+  async removePayment(orderId: number, paymentId: number) {
+    const order = await this.findOrder(orderId);
+    if (order.status === "void") {
+      throw new BadRequestException("已作废的收费单不能删除收费");
+    }
+    const payment = order.payments.find((item) => item.id === paymentId);
+    if (!payment) throw new NotFoundException("收费明细不存在");
+    await this.prisma.$transaction(async (tx) => {
+      await tx.chargePayment.delete({ where: { id: paymentId } });
+      if (payment.visitId == null) return;
+      const visit = await tx.patientVisit.findUnique({
+        where: { id: payment.visitId },
+        select: {
+          id: true,
+          remark: true,
+          medicalRecords: { select: { id: true }, take: 1 },
+          chargeOrders: { select: { id: true }, take: 1 },
+          chargePayments: { select: { id: true }, take: 1 },
+        },
+      });
+      if (
+        !visit ||
+        visit.remark !== "由收费创建" ||
+        visit.medicalRecords.length ||
+        visit.chargeOrders.length ||
+        visit.chargePayments.length
+      ) {
+        return;
+      }
+      await tx.appointment.deleteMany({ where: { visitId: visit.id } });
+      await tx.patientVisit.delete({ where: { id: visit.id } });
+    });
+    return mapOrder(await this.findOrder(orderId));
   }
 }

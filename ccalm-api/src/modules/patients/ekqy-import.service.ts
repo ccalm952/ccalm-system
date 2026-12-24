@@ -416,14 +416,7 @@ export class EkqyImportService {
             patientId: target.id,
             visitId: initialEntry.visit.id,
             isCourse: true,
-            chargeDate:
-              String(
-                orders[0]?.payDateTime || orders[0]?.recordCreatedTime || "",
-              ).slice(0, 10) || initialEntry.record.visitDate,
-            doctor:
-              orders[0]?.doctorName ||
-              orders[0]?.payee ||
-              initialEntry.record.doctor,
+            chargeDate: initialEntry.visit.visitDate,
             receivable: total,
             items: { create: items },
             payments: {

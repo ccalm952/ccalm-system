@@ -28,6 +28,7 @@ export class VisitsService {
           select: {
             id: true,
             isCourse: true,
+            status: true,
             receivable: true,
             payments: { select: { amount: true } },
           },
@@ -67,7 +68,9 @@ export class VisitsService {
       chargeOrderIds: v.chargeOrders.map((c) => c.id),
       paidAmount: v.chargePayments.reduce((sum, p) => sum + p.amount, 0),
       ...(() => {
-        const course = v.chargeOrders.find((o) => o.isCourse);
+        const course = v.chargeOrders.find(
+          (o) => o.isCourse && o.status !== "void",
+        );
         if (!course) return { receivable: null, coursePaid: null, owed: null };
         const coursePaid = course.payments.reduce(
           (sum, p) => sum + p.amount,
