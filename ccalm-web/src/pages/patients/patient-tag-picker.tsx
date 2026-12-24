@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronDown, Plus, XIcon } from "lucide-react";
+import { Check, Plus, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -92,8 +92,8 @@ export function PatientTagPicker({
           <div
             className={
               value.length
-                ? "flex h-auto min-h-8 w-full cursor-pointer items-stretch justify-between gap-2 rounded-2xl border border-border bg-background p-1 text-sm font-normal"
-                : "flex h-auto min-h-8 w-full cursor-pointer items-stretch justify-between gap-2 rounded-2xl border border-border bg-background px-2.5 py-1 text-sm font-normal"
+                ? "flex h-auto min-h-8 w-full cursor-pointer items-stretch rounded-2xl border border-border bg-background p-1 text-sm font-normal"
+                : "flex h-auto min-h-8 w-full cursor-pointer items-stretch rounded-2xl border border-border bg-background px-2.5 py-1 text-sm font-normal"
             }
           />
         }
@@ -129,7 +129,6 @@ export function PatientTagPicker({
             <span className="text-muted-foreground">选择标签</span>
           )}
         </span>
-        <ChevronDown className="size-4 shrink-0 self-center opacity-50" />
       </PopoverTrigger>
       <PopoverContent className="w-72 p-2" align="start">
         <Input
