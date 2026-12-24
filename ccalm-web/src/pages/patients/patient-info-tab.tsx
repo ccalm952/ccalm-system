@@ -11,10 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { orthodonticsCategoryLabel } from "@/lib/orthodontics/categories";
-import { usePatientTags } from "@/lib/patients/tags";
 import { cn } from "cn";
 import type { PatientDetail } from "./patient-detail-types";
-import { PatientTagBadge } from "./patient-tag-badge";
 
 const OVERDUE_DAYS = 30;
 
@@ -63,7 +61,6 @@ function SectionTable({
 }
 
 export function PatientInfoTab({ patient }: { patient: PatientDetail }) {
-  const tags = usePatientTags();
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -76,16 +73,6 @@ export function PatientInfoTab({ patient }: { patient: PatientDetail }) {
           <InfoItem label="手机" value={patient.phone} />
           <InfoItem label="性别" value={patient.gender} />
           <InfoItem label="生日" value={patient.birthday ?? ""} />
-          <InfoItem
-            label="标签"
-            value={
-              <span className="flex flex-wrap gap-1">
-                {patient.tags.map((tag) => (
-                  <PatientTagBadge key={tag} name={tag} tags={tags} />
-                ))}
-              </span>
-            }
-          />
           <InfoItem label="备注" value={patient.remark} />
         </CardContent>
       </Card>

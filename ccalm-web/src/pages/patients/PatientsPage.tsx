@@ -324,12 +324,7 @@ export function PatientsPage() {
                       <TableCell className="max-w-0 min-w-0 truncate">
                         <div className="flex justify-center gap-1">
                           {row.tags.map((tag) => (
-                            <PatientTagBadge
-                              key={tag}
-                              name={tag}
-                              tags={tags}
-                              compact
-                            />
+                            <PatientTagBadge key={tag} name={tag} tags={tags} />
                           ))}
                         </div>
                       </TableCell>

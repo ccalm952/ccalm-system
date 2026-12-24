@@ -9,17 +9,19 @@ import { tagBadgeStyle, type PatientTag } from "@/lib/patients/tags";
 export function PatientTagBadge({
   name,
   tags,
-  compact = false,
 }: {
   name: string;
   tags: PatientTag[];
-  compact?: boolean;
 }) {
   const tag = tags.find((t) => t.name === name);
   const color = tag?.color;
-  const label = compact ? tag?.abbreviation || name : name;
+  const label = tag?.abbreviation || name;
   const badge = (
-    <Badge variant="secondary" style={color ? tagBadgeStyle(color) : undefined}>
+    <Badge
+      variant="secondary"
+      className="size-8 px-0"
+      style={color ? tagBadgeStyle(color) : undefined}
+    >
       {label}
     </Badge>
   );
