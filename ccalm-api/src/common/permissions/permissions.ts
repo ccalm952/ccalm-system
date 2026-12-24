@@ -40,7 +40,7 @@ export const PERMISSION_GROUPS = [
     label: "收费",
     items: [
       { key: "charge.view", label: "查看收费单" },
-      { key: "charge.edit", label: "开单/收费/退费" },
+      { key: "charge.edit", label: "开单/收费" },
     ],
   },
   {
