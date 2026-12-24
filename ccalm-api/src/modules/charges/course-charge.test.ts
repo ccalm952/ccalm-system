@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   courseChargeItems,
+  courseChargeItemsChanged,
   courseChargeItemsEqual,
   type CoursePlanGroup,
 } from "./course-charge";
@@ -236,5 +237,43 @@ describe("courseChargeItemsEqual", () => {
     expect(courseChargeItemsEqual(expected, [expected[1], expected[0]])).toBe(
       false,
     );
+  });
+});
+
+describe("courseChargeItemsChanged", () => {
+  const existing = [
+    {
+      feeItemId: 1,
+      name: "树脂充填",
+      teeth: "11",
+      unitPrice: 500,
+      quantity: 2,
+    },
+  ];
+
+  it("项目未改时判定为未变化", () => {
+    expect(
+      courseChargeItemsChanged(
+        [
+          {
+            feeItemId: 1,
+            name: " 树脂充填 ",
+            teeth: "11",
+            unitPrice: 500,
+            quantity: 2,
+          },
+        ],
+        existing,
+      ),
+    ).toBe(false);
+  });
+
+  it("单价或数量变化判定为已改项目", () => {
+    expect(
+      courseChargeItemsChanged([{ ...existing[0], unitPrice: 400 }], existing),
+    ).toBe(true);
+    expect(
+      courseChargeItemsChanged([{ ...existing[0], quantity: 1 }], existing),
+    ).toBe(true);
   });
 });

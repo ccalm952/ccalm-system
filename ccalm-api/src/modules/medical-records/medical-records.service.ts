@@ -661,6 +661,23 @@ export class MedicalRecordsService {
       where: { id },
     });
     if (!existing) throw new NotFoundException("病历不存在");
+    if (existing.visitId != null) {
+      const visit = await this.prisma.patientVisit.findUnique({
+        where: { id: existing.visitId },
+        select: {
+          chargeOrders: { select: { id: true }, take: 1 },
+          chargePayments: { select: { id: true }, take: 1 },
+        },
+      });
+      if (
+        visit &&
+        (visit.chargeOrders.length > 0 || visit.chargePayments.length > 0)
+      ) {
+        throw new BadRequestException(
+          "该就诊已关联收费，请先处理相关收费后再删除病历",
+        );
+      }
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.medicalRecord.delete({ where: { id } });
       if (existing.visitId == null) return;

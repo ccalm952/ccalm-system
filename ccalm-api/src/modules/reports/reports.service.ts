@@ -10,7 +10,7 @@ const MAX_RANGE_DAYS = 1100;
 
 type DistributionRow = {
   name: string;
-  /** 期间实收（按收款日期归属） */
+  /** 期间实收（按收费日期归属） */
   received: number;
   /** 期间开单应收（按开单日期归属） */
   receivable: number;
@@ -85,7 +85,6 @@ export class ReportsService {
           patientId: true,
           patient: { select: { name: true } },
           chargeDate: true,
-          doctor: true,
           receivable: true,
           items: { select: { name: true, amount: true, feeItemId: true } },
           payments: { select: { amount: true } },
@@ -103,7 +102,6 @@ export class ReportsService {
             select: {
               id: true,
               patientId: true,
-              doctor: true,
               status: true,
               items: { select: { name: true, amount: true, feeItemId: true } },
             },
@@ -139,7 +137,7 @@ export class ReportsService {
 
     const activePayments = payments.filter((p) => p.order.status !== "void");
 
-    // 收费单项目：期间开单的收费单 + 有期间收款的收费单（可能早于区间开单）
+    // 收费单项目：期间开单的收费单 + 有期间收费的收费单（可能早于区间开单）
     const itemsByOrderId = new Map<number, ChargeItemRow[]>();
     for (const order of orders) itemsByOrderId.set(order.id, order.items);
     for (const payment of activePayments) {
@@ -191,7 +189,7 @@ export class ReportsService {
     }
 
     for (const payment of activePayments) {
-      addAcc(doctorMap, payment.doctor || payment.order.doctor, {
+      addAcc(doctorMap, payment.doctor, {
         received: payment.amount,
       });
       addAcc(methodMap, payment.method, { received: payment.amount });
@@ -284,7 +282,6 @@ export class ReportsService {
         chargeDate: order.chargeDate,
         patientId: order.patientId,
         patientName: order.patient.name,
-        doctor: order.doctor,
         items: order.items.map((item) => item.name),
         receivable: roundMoney(order.receivable),
         paid,

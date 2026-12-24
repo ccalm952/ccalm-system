@@ -64,8 +64,8 @@ const DISTRIBUTIONS: {
   label: string;
   hint: string;
 }[] = [
-  { value: "doctor", label: "医生", hint: "按收款医生统计" },
-  { value: "method", label: "收费方式", hint: "按收款方式统计" },
+  { value: "doctor", label: "收费医生", hint: "按收费医生统计" },
+  { value: "method", label: "收费方式", hint: "按收费方式统计" },
   { value: "category", label: "收费大类", hint: "按收费项目所属大类统计" },
   { value: "feeItem", label: "收费项目", hint: "按具体收费项目统计" },
 ];
@@ -257,7 +257,7 @@ export function RevenueReportPage() {
   function exportCsv() {
     if (!data) return;
     const header = [
-      "收费日期",
+      "开单日期",
       "患者",
       "收费项目",
       "应收",
@@ -303,7 +303,7 @@ export function RevenueReportPage() {
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-xl font-semibold">营收分析</h1>
           <p className="text-sm text-muted-foreground">
-            按收费单（应收）与收款记录（实收）统计期间收入
+            按收费单（应收）与收费明细（实收）统计期间收入
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -367,7 +367,7 @@ export function RevenueReportPage() {
             <SummaryCard
               label="实收总额"
               value={data?.summary.received}
-              hint={data ? `${data.summary.paymentCount}笔收款` : undefined}
+              hint={data ? `${data.summary.paymentCount} 笔收费` : undefined}
               loading={loading && !data}
             />
             <SummaryCard
@@ -458,7 +458,7 @@ export function RevenueReportPage() {
           <Card>
             <CardHeader className="flex flex-col gap-1">
               <CardTitle>期间收费单</CardTitle>
-              <CardDescription>按收费日期倒序，最多展示20张</CardDescription>
+              <CardDescription>按开单日期倒序，最多展示 20 张</CardDescription>
             </CardHeader>
             <CardContent>
               {!data ? (
@@ -475,9 +475,8 @@ export function RevenueReportPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>收费日期</TableHead>
+                        <TableHead>开单日期</TableHead>
                         <TableHead>患者</TableHead>
-                        <TableHead>医生</TableHead>
                         <TableHead>收费项目</TableHead>
                         <TableHead className="text-right">应收</TableHead>
                         <TableHead className="text-right">实收</TableHead>
@@ -498,9 +497,6 @@ export function RevenueReportPage() {
                             >
                               {order.patientName}
                             </Link>
-                          </TableCell>
-                          <TableCell className="max-w-28 truncate">
-                            {order.doctor || "—"}
                           </TableCell>
                           <TableCell
                             className="max-w-64 truncate"

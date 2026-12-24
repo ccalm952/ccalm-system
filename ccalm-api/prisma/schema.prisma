@@ -481,7 +481,6 @@ model ChargeOrder {
   /// 是否按初诊治疗计划生成的疗程收费单；归属仍只看 visitId
   isCourse   Boolean         @default(false)
   chargeDate String
-  doctor     String          @default("")
   /// normal 正常 | void 作废
   status     String          @default("normal")
   receivable Float           @default(0)
@@ -534,12 +533,12 @@ model ChargePayment {
   id        Int           @id @default(autoincrement())
   orderId   Int
   order     ChargeOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  /// 本次收款对应的就诊；不关联为 null
+  /// 本次收费对应的就诊；不关联为 null
   visitId   Int?
   visit     PatientVisit? @relation(fields: [visitId], references: [id], onDelete: SetNull)
   amount    Float
   method    String        @default("")
-  /// 收款医生/经办
+  /// 收费医生/经办
   doctor    String        @default("")
   paidAt    String
   createdAt DateTime      @default(now())

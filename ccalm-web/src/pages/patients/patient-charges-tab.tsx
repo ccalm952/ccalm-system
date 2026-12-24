@@ -1,6 +1,5 @@
 import * as React from "react";
-import { ChevronDown, Plus } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -32,10 +31,10 @@ import {
   formatChargeAmount,
 } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
+import { can } from "@/lib/permissions";
+import { useAuth } from "@/lib/use-auth";
 import { visitKindLabel } from "@/lib/visits/visit-options";
 import { cn } from "cn";
-import { ChargeOrderEditor } from "./charge-order-editor";
-import { CollectChargeDialog } from "./collect-charge-dialog";
 import { ChargePaymentDialog } from "./charge-payment-dialog";
 import type {
   ChargeOrder,
@@ -43,7 +42,7 @@ import type {
   PatientVisit,
 } from "./patient-detail-types";
 
-type Confirm = { order: ChargeOrder; action: "void" | "delete" };
+type Confirm = { order: ChargeOrder };
 
 function SummaryItem({
   label,
@@ -70,16 +69,15 @@ function SummaryItem({
 }
 
 export function PatientChargesTab({ patientId }: { patientId: number }) {
+  const { me } = useAuth();
+  const canEdit = can(me, "charge.edit");
   const [data, setData] = React.useState<ChargesResponse>({
     summary: { receivable: 0, paid: 0, owed: 0 },
     orders: [],
   });
   const [visits, setVisits] = React.useState<PatientVisit[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const chargeParam = searchParams.get("charge");
   const [paying, setPaying] = React.useState<ChargeOrder | null>(null);
-  const [collectOpen, setCollectOpen] = React.useState(false);
   const [confirm, setConfirm] = React.useState<Confirm | null>(null);
   const heldConfirm = React.useRef(confirm);
   if (confirm) heldConfirm.current = confirm;
@@ -111,47 +109,11 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
     void load();
   }, [load]);
 
-  function openEditor(target: number | "new" | null) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (target == null) next.delete("charge");
-      else next.set("charge", String(target));
-      return next;
-    });
-  }
-
-  const editingOrder =
-    chargeParam && chargeParam !== "new"
-      ? (data.orders.find(
-          (o) => o.id === Number(chargeParam) && o.status !== "void",
-        ) ?? null)
-      : null;
-
-  if (chargeParam === "new" || editingOrder) {
-    return (
-      <ChargeOrderEditor
-        key={chargeParam}
-        patientId={patientId}
-        order={editingOrder}
-        visits={visits}
-        onDone={async (saved) => {
-          openEditor(null);
-          if (saved) await load();
-        }}
-      />
-    );
-  }
-
   async function runConfirm() {
     if (!confirm) return;
     try {
-      if (confirm.action === "void") {
-        await api("POST", `/charges/${confirm.order.id}/void`);
-        toast.success("已作废");
-      } else {
-        await api("DELETE", `/charges/${confirm.order.id}`);
-        toast.success("已删除");
-      }
+      await api("DELETE", `/charges/${confirm.order.id}`);
+      toast.success("已删除");
       await load();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -183,37 +145,24 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
       </Card>
 
       <Card>
-        <CardHeader className="space-y-0">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setCollectOpen(true)}
-            >
-              <Plus className="size-3.5" />
-              收费
-            </Button>
-          </div>
-        </CardHeader>
         <CardContent className="relative">
           <ScrollArea className="w-full max-w-full [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible">
             <Table className="min-w-[960px]">
               <TableHeader>
                 <TableRow>
-                  <TableHead>收费日期</TableHead>
+                  <TableHead>开单日期</TableHead>
                   <TableHead>项目</TableHead>
                   <TableHead>应收</TableHead>
                   <TableHead>实收</TableHead>
                   <TableHead>欠费</TableHead>
                   <TableHead>状态</TableHead>
-                  <TableHead>备注</TableHead>
                   <TableHead>操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {!loading && !data.orders.length ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-muted-foreground">
+                    <TableCell colSpan={7} className="text-muted-foreground">
                       暂无收费记录
                     </TableCell>
                   </TableRow>
@@ -238,12 +187,6 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                           <button
                             type="button"
                             className="inline-flex items-center gap-1 hover:underline"
-                            aria-expanded={expandedPayments.has(o.id)}
-                            aria-label={
-                              expandedPayments.has(o.id)
-                                ? "收起收款记录"
-                                : "展开收款记录"
-                            }
                             onClick={() => togglePayments(o.id)}
                           >
                             {formatChargeAmount(o.paid)}
@@ -282,9 +225,6 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                           {CHARGE_STATE_LABELS[o.state]}
                         </StatusText>
                       </TableCell>
-                      <TableCell className="max-w-32 truncate">
-                        {o.remark}
-                      </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex items-center justify-center gap-2">
                           <Button
@@ -292,53 +232,37 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
                             variant="secondary"
                             onClick={() => setPaying(o)}
                           >
-                            {o.state === "owing" ? "收款" : "收款记录"}
+                            {canEdit &&
+                            o.state === "owing" &&
+                            o.status !== "void"
+                              ? "收费"
+                              : "收费明细"}
                           </Button>
-                          {o.status !== "void" ? (
-                            <>
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() => openEditor(o.id)}
-                              >
-                                编辑
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() =>
-                                  setConfirm({ order: o, action: "void" })
-                                }
-                              >
-                                作废
-                              </Button>
-                            </>
+                          {canEdit && o.payments.length === 0 ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setConfirm({ order: o })}
+                            >
+                              删除
+                            </Button>
                           ) : null}
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() =>
-                              setConfirm({ order: o, action: "delete" })
-                            }
-                          >
-                            删除
-                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
                     {expandedPayments.has(o.id) && o.payments.length ? (
                       <TableRow className="bg-muted/20 hover:bg-muted/20">
-                        <TableCell colSpan={8} className="p-0 text-left">
+                        <TableCell colSpan={7} className="p-0 text-left">
                           <div className="px-6 py-3">
                             <div className="mb-2 text-sm text-muted-foreground">
-                              收款记录（{o.payments.length}笔）
+                              收费明细（{o.payments.length} 笔）
                             </div>
                             <Table className="max-w-3xl">
                               <TableHeader>
                                 <TableRow>
-                                  <TableHead>收款日期</TableHead>
+                                  <TableHead>收费日期</TableHead>
                                   <TableHead>方式</TableHead>
-                                  <TableHead>医生</TableHead>
+                                  <TableHead>收费医生</TableHead>
                                   <TableHead>金额</TableHead>
                                   <TableHead>关联就诊</TableHead>
                                 </TableRow>
@@ -383,14 +307,6 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
         </CardContent>
       </Card>
 
-      <CollectChargeDialog
-        open={collectOpen}
-        onOpenChange={setCollectOpen}
-        patientId={patientId}
-        visits={visits}
-        onSaved={load}
-      />
-
       <ChargePaymentDialog
         open={paying != null}
         onOpenChange={(open) => {
@@ -398,6 +314,7 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
         }}
         order={paying}
         visits={visits}
+        canEdit={canEdit}
         onSaved={load}
       />
 
@@ -409,13 +326,9 @@ export function PatientChargesTab({ patientId }: { patientId: number }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {shownConfirm?.action === "void" ? "作废" : "删除"}
-            </AlertDialogTitle>
+            <AlertDialogTitle>删除</AlertDialogTitle>
             <AlertDialogDescription>
-              {shownConfirm?.action === "void"
-                ? `确定作废${shownConfirm.order.chargeDate}的收费单吗？作废后不再计入应收和欠费。`
-                : `确定删除${shownConfirm?.order.chargeDate ?? ""}的收费单吗？收款记录会一并删除。`}
+              确定删除{shownConfirm?.order.chargeDate ?? ""}的收费单吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

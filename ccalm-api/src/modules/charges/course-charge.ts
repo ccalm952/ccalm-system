@@ -28,7 +28,7 @@ export type CourseChargeItem = {
 
 /**
  * 治疗收费单明细：展平各组已报价明细；未报价明细不计入并计数。
- * 收款不按计划组分摊，明细只是账单依据。
+ * 收费不按计划组分摊，明细只是账单依据。
  */
 export function courseChargeItems(groups: CoursePlanGroup[]) {
   const items: CourseChargeItem[] = [];
@@ -87,6 +87,32 @@ export function courseChargeItemsEqual(
       item.unitPrice === billed.unitPrice &&
       item.quantity === billed.quantity &&
       item.amount === billed.amount
+    );
+  });
+}
+
+export function courseChargeItemsChanged(
+  incoming: readonly {
+    feeItemId?: number | null;
+    name: string;
+    teeth?: string;
+    unitPrice: number;
+    quantity: number;
+  }[],
+  existing: readonly Pick<
+    CourseChargeItem,
+    "feeItemId" | "name" | "teeth" | "unitPrice" | "quantity"
+  >[],
+): boolean {
+  if (incoming.length !== existing.length) return true;
+  return incoming.some((item, index) => {
+    const billed = existing[index];
+    return (
+      (item.feeItemId ?? null) !== billed.feeItemId ||
+      item.name.trim() !== billed.name ||
+      (item.teeth?.trim() ?? "") !== billed.teeth ||
+      roundMoney(item.unitPrice) !== billed.unitPrice ||
+      item.quantity !== billed.quantity
     );
   });
 }

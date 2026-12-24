@@ -58,7 +58,7 @@ export type PatientVisit = {
   remark: string;
   medicalRecordIds: number[];
   chargeOrderIds: number[];
-  /** 该就诊收款合计 */
+  /** 该就诊收费合计 */
   paidAmount?: number;
   /** 初诊治疗收费单：应收/已收/欠费 */
   receivable?: number | null;
@@ -102,7 +102,6 @@ export type ChargeOrder = {
   isCourse: boolean;
   planDirty: boolean;
   chargeDate: string;
-  doctor: string;
   status: "normal" | "void";
   state: ChargeState;
   receivable: number;
