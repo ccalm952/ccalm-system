@@ -1,8 +1,7 @@
 import * as React from "react";
-import { Check, ChevronDown, Plus } from "lucide-react";
+import { Check, ChevronDown, Plus, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,7 +16,6 @@ import {
   DEFAULT_TAG_COLOR,
   refreshPatientTags,
   TAG_COLORS,
-  tagBadgeStyle,
   usePatientTags,
   type PatientTag,
 } from "@/lib/patients/tags";
@@ -91,31 +89,47 @@ export function PatientTagPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto min-h-8 w-full justify-between gap-2 px-2.5 py-1 font-normal"
+          <div
+            className={
+              value.length
+                ? "flex h-auto min-h-8 w-full cursor-pointer items-stretch justify-between gap-2 rounded-2xl border border-border bg-background p-1 text-sm font-normal"
+                : "flex h-auto min-h-8 w-full cursor-pointer items-stretch justify-between gap-2 rounded-2xl border border-border bg-background px-2.5 py-1 text-sm font-normal"
+            }
           />
         }
       >
-        <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+        <span className="flex min-w-0 flex-1 flex-wrap items-stretch gap-1">
           {value.length ? (
             value.map((name) => (
-              <Badge
+              <span
                 key={name}
-                variant="secondary"
-                style={tagBadgeStyle(
-                  tags.find((t) => t.name === name)?.color ?? DEFAULT_TAG_COLOR,
-                )}
+                className="flex w-fit items-center justify-center gap-1 self-stretch rounded-2xl bg-input px-1.5 pr-0.5 text-xs font-medium whitespace-nowrap text-foreground"
               >
                 {name}
-              </Badge>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="-ml-0.5 size-4.5 opacity-50 hover:opacity-100"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onChange(value.filter((tag) => tag !== name));
+                  }}
+                >
+                  <XIcon className="pointer-events-none" />
+                </Button>
+              </span>
             ))
           ) : (
             <span className="text-muted-foreground">选择标签</span>
           )}
         </span>
-        <ChevronDown className="size-4 shrink-0 opacity-50" />
+        <ChevronDown className="size-4 shrink-0 self-center opacity-50" />
       </PopoverTrigger>
       <PopoverContent className="w-72 p-2" align="start">
         <Input
