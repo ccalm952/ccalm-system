@@ -1,8 +1,6 @@
 import * as React from "react";
-import dayjs from "dayjs";
 import { toast } from "sonner";
 
-import { DatePickerField } from "@/components/date-picker-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -26,10 +30,16 @@ import {
   FOLLOW_UP_TYPE_OPTIONS,
   type FollowUpType,
 } from "@/lib/follow-ups/options";
+import {
+  daysUntilPlanDate,
+  parseFollowUpDays,
+  planDateAfterDays,
+} from "@/lib/follow-ups/plan-date";
 import type { FollowUp } from "@/lib/follow-ups/types";
 import { StaffSelect } from "./staff-combobox";
 
 type FormState = {
+  afterDays: string;
   planDate: string;
   type: FollowUpType;
   content: string;
@@ -37,11 +47,22 @@ type FormState = {
 };
 
 function toForm(followUp: FollowUp | null): FormState {
+  if (!followUp) {
+    return {
+      afterDays: "",
+      planDate: "",
+      type: "postop",
+      content: "",
+      doctor: "",
+    };
+  }
+  const days = daysUntilPlanDate(followUp.planDate);
   return {
-    planDate: followUp?.planDate ?? dayjs().format("YYYY-MM-DD"),
-    type: followUp?.type ?? "postop",
-    content: followUp?.content ?? "",
-    doctor: followUp?.doctor ?? "",
+    afterDays: days != null && days >= 0 ? String(days) : "",
+    planDate: followUp.planDate,
+    type: followUp.type,
+    content: followUp.content,
+    doctor: followUp.doctor,
   };
 }
 
@@ -65,16 +86,37 @@ export function FollowUpDialog({
     if (open) setForm(toForm(followUp));
   }, [open, followUp]);
 
+  function setAfterDays(raw: string) {
+    const days = parseFollowUpDays(raw);
+    setForm((f) => ({
+      ...f,
+      afterDays: raw,
+      planDate:
+        days != null
+          ? planDateAfterDays(days)
+          : followUp
+            ? followUp.planDate
+            : "",
+    }));
+  }
+
   async function save() {
-    if (!form.planDate) {
-      toast.error("请选择计划随访日期");
+    const days = parseFollowUpDays(form.afterDays);
+    const planDate =
+      days != null
+        ? planDateAfterDays(days)
+        : followUp
+          ? followUp.planDate
+          : "";
+    if (!planDate) {
+      toast.error("请填写几天后随访");
       return;
     }
     setSaving(true);
     try {
       const body = {
         patientId,
-        planDate: form.planDate,
+        planDate,
         type: form.type,
         content: form.content.trim(),
         doctor: form.doctor.trim(),
@@ -101,11 +143,24 @@ export function FollowUpDialog({
           <DialogTitle>{followUp ? "编辑随访" : "新建随访"}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4">
-          <DatePickerField
-            value={form.planDate}
-            onValueChange={(v) => setForm((f) => ({ ...f, planDate: v }))}
-            placeholder="计划随访日期"
-          />
+          <div className="grid gap-1.5">
+            <InputGroup>
+              <InputGroupInput
+                inputMode="numeric"
+                placeholder="几天后随访"
+                value={form.afterDays}
+                onChange={(e) => setAfterDays(e.target.value)}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>天后</InputGroupText>
+              </InputGroupAddon>
+            </InputGroup>
+            {form.planDate ? (
+              <div className="text-sm text-muted-foreground">
+                计划日期 {form.planDate}
+              </div>
+            ) : null}
+          </div>
           <Select
             items={FOLLOW_UP_TYPE_OPTIONS}
             value={form.type}

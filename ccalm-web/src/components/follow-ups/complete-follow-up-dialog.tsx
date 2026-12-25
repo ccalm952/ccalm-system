@@ -1,7 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
 
-import { DatePickerField } from "@/components/date-picker-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,6 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@/components/ui/input-group";
 import {
   Select,
   SelectContent,
@@ -26,6 +31,10 @@ import {
   FOLLOW_UP_SATISFACTION_OPTIONS,
   followUpTypeLabel,
 } from "@/lib/follow-ups/options";
+import {
+  parseFollowUpDays,
+  planDateAfterDays,
+} from "@/lib/follow-ups/plan-date";
 import type { FollowUp } from "@/lib/follow-ups/types";
 
 const SATISFACTION_OPTIONS = [
@@ -36,13 +45,13 @@ const SATISFACTION_OPTIONS = [
 type FormState = {
   result: string;
   satisfaction: string;
-  nextPlanDate: string;
+  nextAfterDays: string;
 };
 
 const EMPTY_FORM: FormState = {
   result: "",
   satisfaction: "none",
-  nextPlanDate: "",
+  nextAfterDays: "",
 };
 
 export function CompleteFollowUpDialog({
@@ -58,6 +67,7 @@ export function CompleteFollowUpDialog({
 }) {
   const [form, setForm] = React.useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = React.useState(false);
+  const nextDays = parseFollowUpDays(form.nextAfterDays);
   const heldFollowUp = React.useRef(followUp);
   if (followUp) heldFollowUp.current = followUp;
   const shownFollowUp = followUp ?? heldFollowUp.current;
@@ -68,13 +78,21 @@ export function CompleteFollowUpDialog({
 
   async function save() {
     if (!followUp) return;
+    const nextDays = form.nextAfterDays.trim()
+      ? parseFollowUpDays(form.nextAfterDays)
+      : null;
+    if (form.nextAfterDays.trim() && nextDays == null) {
+      toast.error("请填写几天后随访");
+      return;
+    }
     setSaving(true);
     try {
       await api("POST", `/follow-ups/${followUp.id}/complete`, {
         result: form.result.trim(),
         satisfaction:
           form.satisfaction === "none" ? undefined : form.satisfaction,
-        nextPlanDate: form.nextPlanDate || undefined,
+        nextPlanDate:
+          nextDays != null ? planDateAfterDays(nextDays) : undefined,
       });
       toast.success("已记录随访");
       onOpenChange(false);
@@ -124,11 +142,26 @@ export function CompleteFollowUpDialog({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <DatePickerField
-            value={form.nextPlanDate}
-            onValueChange={(v) => setForm((f) => ({ ...f, nextPlanDate: v }))}
-            placeholder="下次随访日期（可不填）"
-          />
+          <div className="grid gap-1.5">
+            <InputGroup>
+              <InputGroupInput
+                inputMode="numeric"
+                placeholder="几天后下次随访（可不填）"
+                value={form.nextAfterDays}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, nextAfterDays: e.target.value }))
+                }
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupText>天后</InputGroupText>
+              </InputGroupAddon>
+            </InputGroup>
+            {nextDays != null ? (
+              <div className="text-sm text-muted-foreground">
+                计划日期 {planDateAfterDays(nextDays)}
+              </div>
+            ) : null}
+          </div>
         </div>
         <DialogFooter>
           <Button

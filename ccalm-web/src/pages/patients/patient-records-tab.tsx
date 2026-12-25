@@ -28,6 +28,7 @@ import {
   type MedicalRecordField,
   medicalRecordTypeLabel,
   returnTypeForFirst,
+  openReturnPlanForRecords,
   planCourseStatus,
   planItemAmount,
   planLineProgress,
@@ -608,11 +609,15 @@ export function PatientRecordsTab({
   // 从工作台「待写病历」点进来：自动打开这次就诊的病历编辑器
   const openedFocusVisit = React.useRef(false);
   React.useEffect(() => {
-    if (focusVisitId == null || openedFocusVisit.current) return;
+    if (focusVisitId == null || openedFocusVisit.current || loading) return;
     if (!visits.some((v) => v.id === focusVisitId)) return;
     openedFocusVisit.current = true;
-    setEditing({ record: null, plan: null, visitId: focusVisitId });
-  }, [focusVisitId, visits]);
+    setEditing({
+      record: null,
+      plan: openReturnPlanForRecords(records),
+      visitId: focusVisitId,
+    });
+  }, [focusVisitId, visits, records, loading]);
 
   const isFirstType = (r: MedicalRecord) =>
     r.type === "first" || r.type === "orthoFirst";

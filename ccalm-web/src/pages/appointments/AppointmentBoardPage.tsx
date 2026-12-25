@@ -1492,7 +1492,7 @@ export function AppointmentBoardPage() {
                           onClick={() => {
                             setPopoverOpen(false);
                             navigate(
-                              `/patients/${selected.patientId}?tab=records`,
+                              `/patients/${selected.patientId}?tab=records&visit=${selected.visitId}`,
                             );
                           }}
                         >
