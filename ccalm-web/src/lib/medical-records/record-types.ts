@@ -38,7 +38,7 @@ export type PlanCourseStatus = "none" | "pending" | "done";
 
 /** 与后端 modules/medical-records/record-rules.ts 一致：计划组全部完成才算治疗完成 */
 export function planCourseStatus(
-  items: { doneDate?: string | null }[],
+  items: readonly { doneDate?: string | null }[],
 ): PlanCourseStatus {
   if (!items.length) return "none";
   if (items.every((i) => i.doneDate)) return "done";
@@ -108,6 +108,46 @@ export function returnTypeForFirst(
   type: MedicalRecordType,
 ): "return" | "orthoReturn" {
   return type === "orthoFirst" ? "orthoReturn" : "return";
+}
+
+function isFirstRecordType(type: MedicalRecordType): boolean {
+  return type === "first" || type === "orthoFirst";
+}
+
+/** 待写病历时：有未完成初诊疗程则写对应复诊，否则写初诊 */
+export function openReturnPlanForRecords(
+  records: readonly {
+    id: number;
+    type: MedicalRecordType;
+    visitDate: string;
+    visitTime: string;
+    doctor: string;
+    treatmentPlan: readonly PlanItem[];
+  }[],
+): {
+  items: PlanItem[];
+  startItemId: number | null;
+  doctor: string;
+  returnType: "return" | "orthoReturn";
+} | null {
+  const course = [...records]
+    .filter((record) => isFirstRecordType(record.type))
+    .sort((a, b) =>
+      `${b.visitDate} ${b.visitTime} ${b.id}`.localeCompare(
+        `${a.visitDate} ${a.visitTime} ${a.id}`,
+      ),
+    )
+    .find((record) => planCourseStatus(record.treatmentPlan) === "pending");
+  if (!course) return null;
+  const startItem =
+    course.treatmentPlan.find((item) => item.id != null && !item.doneDate) ??
+    course.treatmentPlan[0];
+  return {
+    items: [...course.treatmentPlan],
+    startItemId: startItem?.id ?? null,
+    doctor: course.doctor,
+    returnType: returnTypeForFirst(course.type),
+  };
 }
 
 export const MEDICAL_RECORD_FIELD_LABELS: Record<MedicalRecordField, string> = {

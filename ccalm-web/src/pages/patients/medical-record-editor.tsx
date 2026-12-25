@@ -283,7 +283,10 @@ export function MedicalRecordEditor({
     doneDate?: string | null;
   }) {
     const completedHere = isCompletedHere(line);
-    if (line.doneDate && !completedHere) {
+    const completedByThisRecord =
+      line.id != null &&
+      (record?.completedPlanLineIds.includes(line.id) ?? false);
+    if (line.doneDate && !completedHere && !completedByThisRecord) {
       return (
         <span className="text-sm text-primary">已完成{line.doneDate}</span>
       );

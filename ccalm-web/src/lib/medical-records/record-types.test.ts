@@ -7,6 +7,7 @@ import {
   hasTreatment,
   isReturnRecordType,
   isTreatmentRequired,
+  openReturnPlanForRecords,
   returnTypeForFirst,
   MEDICAL_RECORD_FIELDS,
   medicalRecordFieldLabel,
@@ -272,5 +273,76 @@ describe("record-types", () => {
     expect(planLineEffectiveUnitPrice(discounted, "11")).toBe(125);
     expect(planLineHasDiscount(discounted, "11")).toBe(true);
     expect(discountPercentFromAmount(300, 1, 300)).toBeNull();
+  });
+});
+
+describe("openReturnPlanForRecords", () => {
+  const pendingPlan = [
+    {
+      id: 11,
+      teeth: "46",
+      text: "根管治疗",
+      lines: [],
+      doneDate: null,
+    },
+  ];
+
+  it("没有未完成初诊时不写复诊", () => {
+    expect(openReturnPlanForRecords([])).toBeNull();
+    expect(
+      openReturnPlanForRecords([
+        {
+          id: 1,
+          type: "first",
+          visitDate: "2026-12-01",
+          visitTime: "09:00",
+          doctor: "骆群鸿",
+          treatmentPlan: [{ ...pendingPlan[0], doneDate: "2026-12-10" }],
+        },
+      ]),
+    ).toBeNull();
+  });
+
+  it("挂到最近一次未完成初诊，并选未完成计划行", () => {
+    expect(
+      openReturnPlanForRecords([
+        {
+          id: 2,
+          type: "return",
+          visitDate: "2026-12-20",
+          visitTime: "10:00",
+          doctor: "骆群鸿",
+          treatmentPlan: [],
+        },
+        {
+          id: 1,
+          type: "first",
+          visitDate: "2026-12-01",
+          visitTime: "09:00",
+          doctor: "骆群鸿",
+          treatmentPlan: pendingPlan,
+        },
+      ]),
+    ).toEqual({
+      items: pendingPlan,
+      startItemId: 11,
+      doctor: "骆群鸿",
+      returnType: "return",
+    });
+  });
+
+  it("正畸初诊对应正畸复诊", () => {
+    expect(
+      openReturnPlanForRecords([
+        {
+          id: 3,
+          type: "orthoFirst",
+          visitDate: "2026-12-02",
+          visitTime: "11:00",
+          doctor: "吴介尘",
+          treatmentPlan: pendingPlan,
+        },
+      ])?.returnType,
+    ).toBe("orthoReturn");
   });
 });

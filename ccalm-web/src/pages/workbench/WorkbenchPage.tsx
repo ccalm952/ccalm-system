@@ -55,7 +55,7 @@ type TodayVisit = {
   started?: boolean;
   /** 种植牙位（FDI 原文），内容列用十字展示 */
   teeth?: string[];
-  staff: string;
+  doctor: string;
 };
 
 const TODAY_KIND_LABELS: Record<TodayVisit["kind"], string> = {
@@ -489,7 +489,7 @@ export function WorkbenchPage() {
                       <TableHead>病历号</TableHead>
                       <TableHead>类型</TableHead>
                       <TableHead>内容</TableHead>
-                      <TableHead>医生 / 经办</TableHead>
+                      <TableHead>医生</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
@@ -520,7 +520,7 @@ export function WorkbenchPage() {
                               todayVisitDetail(v)
                             )}
                           </TableCell>
-                          <TableCell>{v.staff}</TableCell>
+                          <TableCell>{v.doctor}</TableCell>
                         </TableRow>
                       ))
                     )}
@@ -536,8 +536,8 @@ export function WorkbenchPage() {
                       <TableHead>手机</TableHead>
                       <TableHead>病历号</TableHead>
                       <TableHead>类型</TableHead>
-                      <TableHead>医生 / 经办</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
+                      <TableHead>医生</TableHead>
+                      <TableHead>操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
@@ -562,7 +562,7 @@ export function WorkbenchPage() {
                           <TableCell>{v.chartNo}</TableCell>
                           <TableCell>{visitKindLabel(v.kind)}</TableCell>
                           <TableCell>{v.doctor}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell>
                             <Button
                               variant="secondary"
                               nativeButton={false}
@@ -591,7 +591,7 @@ export function WorkbenchPage() {
                       <TableHead>计划日期</TableHead>
                       <TableHead>内容</TableHead>
                       <TableHead>随访人员</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
+                      <TableHead>操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
@@ -620,7 +620,7 @@ export function WorkbenchPage() {
                             {f.content}
                           </TableCell>
                           <TableCell>{f.doctor}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell>
                             <Button
                               type="button"
                               variant="secondary"
@@ -721,7 +721,7 @@ export function WorkbenchPage() {
                       <TableHead>送工天数</TableHead>
                       <TableHead>状态</TableHead>
                       <TableHead>医生</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
+                      <TableHead>操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -753,8 +753,8 @@ export function WorkbenchPage() {
                           </TableCell>
                           <TableCell>{c.statusLabel}</TableCell>
                           <TableCell>{c.doctor}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex flex-wrap items-center justify-end gap-2">
+                          <TableCell>
+                            <div className="flex flex-wrap items-center justify-center gap-2">
                               {c.status === "pending_send" ? (
                                 <Button
                                   type="button"

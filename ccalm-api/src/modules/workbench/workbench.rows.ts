@@ -37,7 +37,7 @@ export type TodayVisitRow = {
   status: string;
   /** 已开始接诊（已生成 Visit，状态仍是 booked） */
   started: boolean;
-  staff: string;
+  doctor: string;
   /** 种植就诊的牙位（FDI 原文），用于十字展示 */
   teeth?: string[];
 };
@@ -66,7 +66,7 @@ export function todayVisitRow(
   );
   const latestRecord = medicalRecords[0];
   const ortho = isOrthoVisit(row);
-  const staffSource = ortho ? (orthoRecord ?? latestRecord) : undefined;
+  const doctorSource = ortho ? (orthoRecord ?? latestRecord) : undefined;
   const common = {
     patientId: row.patientId,
     name: row.patient.name,
@@ -77,8 +77,8 @@ export function todayVisitRow(
     status: row.status,
     started: row.visitId != null,
     // 正畸优先病历医生；否则与看板一致，以就诊医生为准
-    staff:
-      (staffSource?.doctor ?? "").trim() ||
+    doctor:
+      (doctorSource?.doctor ?? "").trim() ||
       displayDoctor(row.doctor, row.visit?.doctor),
   };
   // 种植记录保存时生成的就诊（source = implant）出一行种植，内容列用牙位十字

@@ -45,7 +45,7 @@ describe("todayVisitRow", () => {
       key: "clinic-1",
       kind: "clinic",
       detail: "return",
-      staff: "吴仲浩",
+      doctor: "吴仲浩",
     });
   });
 
@@ -56,7 +56,7 @@ describe("todayVisitRow", () => {
         visit: { doctor: "吴介尘", medicalRecords: [] },
       }),
     );
-    expect(row.staff).toBe("吴介尘");
+    expect(row.doctor).toBe("吴介尘");
   });
 
   it("同一次就诊挂了正畸复诊病历时只出一行正畸，不再重复门诊行", () => {
@@ -76,7 +76,7 @@ describe("todayVisitRow", () => {
         doctor: "吴仲浩",
       }),
     );
-    expect(row.staff).toBe("能");
+    expect(row.doctor).toBe("能");
   });
 
   it("病历没填医生时退回就诊医生", () => {
@@ -86,7 +86,7 @@ describe("todayVisitRow", () => {
         visit: { doctor: "吴仲浩", medicalRecords: [] },
       }),
     );
-    expect(row.staff).toBe("吴仲浩");
+    expect(row.doctor).toBe("吴仲浩");
   });
 
   it("正畸名单点「就诊」建的即使还没写病历也算正畸", () => {
@@ -128,7 +128,7 @@ describe("todayVisitRow", () => {
     expect(row).toMatchObject({
       kind: "orthodontics",
       detail: "return",
-      staff: "吴仲浩",
+      doctor: "吴仲浩",
     });
   });
 
