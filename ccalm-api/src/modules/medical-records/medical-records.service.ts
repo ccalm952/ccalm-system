@@ -8,6 +8,7 @@ import type { MedicalRecord, Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
 import { isLabCaseKind, type LabCaseKind } from "../lab-cases/lab-case-options";
+import { labCaseTeethMatch } from "../lab-cases/lab-case-teeth";
 import { LabCasesService } from "../lab-cases/lab-cases.service";
 import {
   OPEN_VISIT_STATUSES,
@@ -24,7 +25,9 @@ import {
   normalizeIds,
   normalizePlanItems,
   normalizeToothEntries,
+  normalizeTreatmentEntries,
   pickRecordContent,
+  restoreTreatmentLabFlags,
   planGroupLabel,
   type PlanItemInput,
   planItemDoneDate,
@@ -60,6 +63,18 @@ const RECORD_INCLUDE = {
   planLineCompletions: {
     select: { planLineId: true },
     orderBy: { planLineId: "asc" },
+  },
+  labCases: {
+    where: { status: { not: "cancelled" } },
+    select: { teeth: true },
+  },
+  patient: {
+    select: {
+      labCases: {
+        where: { status: "seated" },
+        select: { teeth: true, seatedAt: true, seatedRecordId: true },
+      },
+    },
   },
 } satisfies Prisma.MedicalRecordInclude;
 
@@ -124,7 +139,12 @@ function mapRecord(r: RecordWithPlan) {
             : null,
       };
     }),
-    treatment: normalizeToothEntries(r.treatment),
+    treatment: restoreTreatmentLabFlags(
+      normalizeTreatmentEntries(r.treatment),
+      { id: r.id, visitDate: r.visitDate },
+      r.labCases,
+      r.patient.labCases,
+    ),
     advice: r.advice,
     remark: r.remark,
     images: r.images.map((link) => ({
@@ -553,24 +573,76 @@ export class MedicalRecordsService {
       visitId: number | null;
       visitDate: string;
       doctor: string;
+      treatment: unknown;
     },
   ) {
-    for (const item of dto.labImpressions ?? []) {
+    const treatment = normalizeTreatmentEntries(record.treatment);
+    const kindByTeeth = new Map(
+      (dto.labImpressions ?? []).map((item) => [
+        item.teeth.trim(),
+        this.resolveLabImpressKind(item.kind),
+      ]),
+    );
+    const wantedImpress = treatment.filter((entry) => entry.labImpress);
+    const existingImpress = await tx.labCase.findMany({
+      where: {
+        impressRecordId: record.id,
+        status: { not: "cancelled" },
+      },
+    });
+    for (const row of existingImpress) {
+      if (
+        wantedImpress.some((entry) => labCaseTeethMatch(row.teeth, entry.teeth))
+      ) {
+        continue;
+      }
+      if (row.status !== "pending_send") {
+        throw new BadRequestException("该加工件已送工，不能取消本次取模");
+      }
+      await tx.labCase.update({
+        where: { id: row.id },
+        data: { status: "cancelled" },
+      });
+    }
+    for (const entry of wantedImpress) {
       await this.labCases.createFromImpress({
         patientId: dto.patientId,
         impressRecordId: record.id,
         impressVisitId: record.visitId,
-        teeth: item.teeth.trim(),
-        kind: this.resolveLabImpressKind(item.kind),
+        teeth: entry.teeth.trim(),
+        kind: kindByTeeth.get(entry.teeth.trim()) ?? "fixed",
         impressedAt: record.visitDate,
         doctor: record.doctor,
         tx,
       });
     }
-    for (const item of dto.labSeatings ?? []) {
+
+    const wantedSeat = treatment.filter((entry) => entry.labSeated);
+    const seated = await tx.labCase.findMany({
+      where: { patientId: dto.patientId, status: "seated" },
+    });
+    for (const row of seated) {
+      const owned =
+        row.seatedRecordId === record.id ||
+        (row.seatedRecordId == null &&
+          row.seatedAt === record.visitDate &&
+          treatment.some((entry) => labCaseTeethMatch(row.teeth, entry.teeth)));
+      if (!owned) continue;
+      if (
+        wantedSeat.some((entry) => labCaseTeethMatch(row.teeth, entry.teeth))
+      ) {
+        continue;
+      }
+      await tx.labCase.update({
+        where: { id: row.id },
+        data: { status: "pending_seat", seatedAt: null, seatedRecordId: null },
+      });
+    }
+    for (const entry of wantedSeat) {
       await this.labCases.seatFromRecord({
         patientId: dto.patientId,
-        teeth: item.teeth?.trim() || undefined,
+        recordId: record.id,
+        teeth: entry.teeth.trim() || undefined,
         seatedAt: record.visitDate,
         tx,
       });
@@ -612,7 +684,10 @@ export class MedicalRecordsService {
         include: RECORD_INCLUDE,
       });
       await this.applyLabCaseHooks(tx, dto, saved);
-      return saved;
+      return tx.medicalRecord.findUniqueOrThrow({
+        where: { id: created.id },
+        include: RECORD_INCLUDE,
+      });
     });
     return mapRecord(record);
   }
@@ -651,7 +726,10 @@ export class MedicalRecordsService {
         include: RECORD_INCLUDE,
       });
       await this.applyLabCaseHooks(tx, dto, saved);
-      return saved;
+      return tx.medicalRecord.findUniqueOrThrow({
+        where: { id },
+        include: RECORD_INCLUDE,
+      });
     });
     return mapRecord(record);
   }

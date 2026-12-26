@@ -6,6 +6,12 @@ export type MedicalRecordType =
 
 export type ToothEntry = { teeth: string; text: string };
 
+/** 处置行可记下本次取模、已戴入 */
+export type TreatmentEntry = ToothEntry & {
+  labImpress?: boolean;
+  labSeated?: boolean;
+};
+
 /** 计划组内收费明细；完成与复诊挂接按行 */
 export type PlanLine = {
   id?: number;
@@ -234,6 +240,22 @@ export function isTreatmentRequired(type: MedicalRecordType): boolean {
 export function cleanToothEntries(entries: ToothEntry[]): ToothEntry[] {
   return entries
     .map((e) => ({ teeth: e.teeth.trim(), text: e.text.trim() }))
+    .filter((e) => e.teeth || e.text);
+}
+
+export function cleanTreatmentEntries(
+  entries: TreatmentEntry[],
+): TreatmentEntry[] {
+  return entries
+    .map((e) => {
+      const entry: TreatmentEntry = {
+        teeth: e.teeth.trim(),
+        text: e.text.trim(),
+      };
+      if (e.labImpress) entry.labImpress = true;
+      if (e.labSeated) entry.labSeated = true;
+      return entry;
+    })
     .filter((e) => e.teeth || e.text);
 }
 

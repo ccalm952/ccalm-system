@@ -205,7 +205,7 @@ export function MedicalRecordRelatedImagesField({
         ))}
         <button
           type="button"
-          className={`flex aspect-square ${PATIENT_IMAGE_CARD_WIDTH_CLASS} flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-muted-foreground`}
+          className={`flex aspect-square ${PATIENT_IMAGE_CARD_WIDTH_CLASS} flex-col items-center justify-center gap-1 rounded-xl border text-muted-foreground`}
           onClick={() => void openPicker()}
         >
           <Plus className="size-6" />

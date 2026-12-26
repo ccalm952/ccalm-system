@@ -9,7 +9,9 @@ import {
   normalizeIds,
   normalizeTeethFdiString,
   normalizeToothEntries,
+  normalizeTreatmentEntries,
   pickRecordContent,
+  restoreTreatmentLabFlags,
   planCourseStatus,
   planLineProgress,
   planGroupLabel,
@@ -274,6 +276,58 @@ describe("normalizeToothEntries", () => {
 
   it("非数组返回空数组", () => {
     expect(normalizeToothEntries(null)).toEqual([]);
+  });
+});
+
+describe("normalizeTreatmentEntries", () => {
+  it("保留取模和戴入勾选，其它额外字段丢掉", () => {
+    expect(
+      normalizeTreatmentEntries([
+        {
+          teeth: " 36 ",
+          text: " 取模 ",
+          labImpress: true,
+          labSeated: true,
+          extra: 1,
+        },
+        { teeth: "11", text: "充填", labImpress: false },
+      ]),
+    ).toEqual([
+      { teeth: "36", text: "取模", labImpress: true, labSeated: true },
+      { teeth: "11", text: "充填" },
+    ]);
+  });
+});
+
+describe("restoreTreatmentLabFlags", () => {
+  it("旧病历按取模加工件和当日戴入回显勾选", () => {
+    expect(
+      restoreTreatmentLabFlags(
+        [{ teeth: "36", text: "备牙" }],
+        { id: 9, visitDate: "2026-12-26" },
+        [{ teeth: "36" }],
+        [
+          {
+            teeth: "36",
+            seatedAt: "2026-12-26",
+            seatedRecordId: null,
+          },
+        ],
+      ),
+    ).toEqual([
+      { teeth: "36", text: "备牙", labImpress: true, labSeated: true },
+    ]);
+  });
+
+  it("取消勾选且加工件已撤销后保持未勾选", () => {
+    expect(
+      restoreTreatmentLabFlags(
+        [{ teeth: "36", text: "备牙" }],
+        { id: 9, visitDate: "2026-12-26" },
+        [],
+        [],
+      ),
+    ).toEqual([{ teeth: "36", text: "备牙" }]);
   });
 });
 

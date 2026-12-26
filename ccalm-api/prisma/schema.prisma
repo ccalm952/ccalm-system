@@ -398,6 +398,8 @@ model MedicalRecord {
   planLineCompletions PlanLineCompletion[]
   /// 以该病历为取模来源的加工件
   labCases            LabCase[]            @relation("LabCaseImpressRecord")
+  /// 以该病历勾选已戴入的加工件
+  seatedLabCases      LabCase[]            @relation("LabCaseSeatedRecord")
   images              MedicalRecordImage[]
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
@@ -754,6 +756,8 @@ model LabCase {
   impressRecordId    Int?
   impressRecord      MedicalRecord? @relation("LabCaseImpressRecord", fields: [impressRecordId], references: [id], onDelete: SetNull)
   impressVisitId     Int?
+  seatedRecordId     Int?
+  seatedRecord       MedicalRecord? @relation("LabCaseSeatedRecord", fields: [seatedRecordId], references: [id], onDelete: SetNull)
   /// FDI 牙位串；活动义齿可空
   teeth              String         @default("")
   /// fixed 固定修复 | removable 活动义齿 | implant_crown 种植冠
@@ -779,6 +783,7 @@ model LabCase {
   @@index([patientId, status])
   @@index([status, impressedAt])
   @@index([impressRecordId])
+  @@index([seatedRecordId])
 }
 
 /// 患者影像（照片、X 光片、文档图片等）

@@ -3,6 +3,7 @@ import type {
   MedicalRecordType,
   PlanItem,
   ToothEntry,
+  TreatmentEntry,
 } from "@/lib/medical-records/record-types";
 import type { OrthodonticsCategory } from "@/lib/orthodontics/categories";
 import type { VisitKind, VisitStatus } from "@/lib/visits/visit-options";
@@ -84,7 +85,7 @@ export type MedicalRecord = {
   auxiliaryExam: string;
   diagnosis: ToothEntry[];
   treatmentPlan: PlanItem[];
-  treatment: ToothEntry[];
+  treatment: TreatmentEntry[];
   advice: string;
   remark: string;
   /** 复诊关联的治疗计划组 id */

@@ -4,6 +4,7 @@ import {
   cleanPlanItems,
   planLinesKeptOnSave,
   cleanToothEntries,
+  cleanTreatmentEntries,
   hasTreatment,
   isReturnRecordType,
   isTreatmentRequired,
@@ -115,6 +116,17 @@ describe("record-types", () => {
         { teeth: "", text: "" },
       ]),
     ).toEqual([{ teeth: "36", text: "充填" }]);
+  });
+
+  it("清理处置时保留取模和戴入勾选", () => {
+    expect(
+      cleanTreatmentEntries([
+        { teeth: " 36 ", text: " 备牙 ", labImpress: true, labSeated: true },
+        { teeth: "", text: "" },
+      ]),
+    ).toEqual([
+      { teeth: "36", text: "备牙", labImpress: true, labSeated: true },
+    ]);
   });
 
   it("清理计划组时保留 id 与明细，且最多一组", () => {

@@ -27,6 +27,7 @@ import {
   cleanPlanItems,
   planLinesKeptOnSave,
   cleanToothEntries,
+  cleanTreatmentEntries,
   hasTreatment,
   isTreatmentRequired,
   isReturnRecordType,
@@ -39,6 +40,7 @@ import {
   type MedicalRecordType,
   type PlanItem,
   type ToothEntry,
+  type TreatmentEntry,
   shouldInsertRelatedImages,
 } from "@/lib/medical-records/record-types";
 import { formatStaffNames } from "@/lib/staff-names";
@@ -58,18 +60,12 @@ import { RootCanalField } from "./root-canal-field";
 import { StaffSelect } from "./staff-combobox";
 import { ToothEntriesField, ToothEntriesView } from "./tooth-entries-field";
 
-/** 处置行可附带加工件勾选（不写入病历 JSON） */
-type TreatmentLabEntry = ToothEntry & {
-  labImpress?: boolean;
-  labSeated?: boolean;
-};
-
 type FormState = Record<MedicalRecordTextField, string> &
   Record<
     Exclude<MedicalRecordEntryField, "treatmentPlan" | "treatment">,
     ToothEntry[]
   > & {
-    treatment: TreatmentLabEntry[];
+    treatment: TreatmentEntry[];
     treatmentPlan: PlanItem[];
     type: MedicalRecordType;
     visitLink: string;
@@ -310,7 +306,7 @@ export function MedicalRecordEditor({
       toast.error("请选择医生");
       return;
     }
-    const treatment = cleanToothEntries(form.treatment);
+    const treatment = cleanTreatmentEntries(form.treatment);
     if (isTreatmentRequired(form.type) && !hasTreatment(treatment)) {
       toast.error("请填写处置");
       return;
@@ -577,7 +573,7 @@ export function MedicalRecordEditor({
                     />
                   ) : isEntryField(field) ? (
                     field === "treatment" ? (
-                      <ToothEntriesField<TreatmentLabEntry>
+                      <ToothEntriesField<TreatmentEntry>
                         value={form.treatment}
                         onValueChange={(v) => set("treatment", v)}
                         phraseField={field}
