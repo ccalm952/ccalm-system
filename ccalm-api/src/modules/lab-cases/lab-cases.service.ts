@@ -169,6 +169,7 @@ export class LabCasesService {
    */
   async seatFromRecord(params: {
     patientId: number;
+    recordId: number;
     teeth?: string;
     seatedAt: string;
     tx?: Prisma.TransactionClient;
@@ -184,7 +185,11 @@ export class LabCasesService {
     for (const row of targets) {
       await db.labCase.update({
         where: { id: row.id },
-        data: { status: "seated", seatedAt: params.seatedAt },
+        data: {
+          status: "seated",
+          seatedAt: params.seatedAt,
+          seatedRecordId: params.recordId,
+        },
       });
     }
     return targets.length;

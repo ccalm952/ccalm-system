@@ -20,6 +20,12 @@ export function isReturnRecordType(
 
 export type ToothEntry = { teeth: string; text: string };
 
+/** 处置行可记下本次取模、已戴入，便于重开病历回显和取消勾选 */
+export type TreatmentEntry = ToothEntry & {
+  labImpress?: boolean;
+  labSeated?: boolean;
+};
+
 /** 病历正文里的半角逗号统一成全角 */
 export function toFullWidthComma(s: string): string {
   return s.replace(/,/g, "，");
@@ -130,6 +136,70 @@ export function normalizeToothEntries(raw: unknown): ToothEntry[] {
       text: typeof e?.text === "string" ? toFullWidthComma(e.text.trim()) : "",
     }))
     .filter((e) => e.teeth || e.text);
+}
+
+export function normalizeTreatmentEntries(raw: unknown): TreatmentEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(
+      (e: {
+        teeth?: unknown;
+        text?: unknown;
+        labImpress?: unknown;
+        labSeated?: unknown;
+      }) => {
+        const entry: TreatmentEntry = {
+          teeth:
+            typeof e?.teeth === "string"
+              ? normalizeTeethFdiString(e.teeth)
+              : "",
+          text:
+            typeof e?.text === "string" ? toFullWidthComma(e.text.trim()) : "",
+        };
+        if (e?.labImpress === true) entry.labImpress = true;
+        if (e?.labSeated === true) entry.labSeated = true;
+        return entry;
+      },
+    )
+    .filter((e) => e.teeth || e.text);
+}
+
+/** 重开病历时回显取模/戴入：病历 JSON 已记的，或旧数据里仍能对上的加工件 */
+export function restoreTreatmentLabFlags(
+  entries: TreatmentEntry[],
+  record: { id: number; visitDate: string },
+  impressCases: { teeth: string }[],
+  seatedCases: {
+    teeth: string;
+    seatedAt: string | null;
+    seatedRecordId: number | null;
+  }[],
+): TreatmentEntry[] {
+  return entries.map((entry) => {
+    const labImpress =
+      entry.labImpress === true ||
+      impressCases.some(
+        (row) =>
+          normalizeTeethFdiString(row.teeth) ===
+          normalizeTeethFdiString(entry.teeth),
+      );
+    const labSeated =
+      entry.labSeated === true ||
+      seatedCases.some(
+        (row) =>
+          (row.seatedRecordId === record.id ||
+            (row.seatedRecordId == null &&
+              row.seatedAt === record.visitDate)) &&
+          normalizeTeethFdiString(row.teeth) ===
+            normalizeTeethFdiString(entry.teeth),
+      );
+    if (!labImpress && !labSeated) return entry;
+    return {
+      ...entry,
+      ...(labImpress ? { labImpress: true } : {}),
+      ...(labSeated ? { labSeated: true } : {}),
+    };
+  });
 }
 
 export type PlanLineInput = {
@@ -305,7 +375,9 @@ type RecordContent = Record<
   (typeof MEDICAL_RECORD_TEXT_FIELDS)[number],
   string
 > &
-  Record<(typeof RECORD_JSON_ENTRY_FIELDS)[number], ToothEntry[]>;
+  Record<"oralExam" | "diagnosis", ToothEntry[]> & {
+    treatment: TreatmentEntry[];
+  };
 
 /** 只保留该类型有的字段，其余清空，避免切换类型后残留看不到的内容 */
 export function pickRecordContent(
@@ -320,6 +392,12 @@ export function pickRecordContent(
       fields.has(f) && typeof v === "string" ? toFullWidthComma(v.trim()) : "";
   }
   for (const f of RECORD_JSON_ENTRY_FIELDS) {
+    if (f === "treatment") {
+      content.treatment = fields.has(f)
+        ? normalizeTreatmentEntries(raw[f])
+        : [];
+      continue;
+    }
     content[f] = fields.has(f) ? normalizeToothEntries(raw[f]) : [];
   }
   return content;

@@ -30,6 +30,16 @@ export class ToothEntryDto {
   text!: string;
 }
 
+export class TreatmentEntryDto extends ToothEntryDto {
+  @IsOptional()
+  @IsBoolean()
+  labImpress?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  labSeated?: boolean;
+}
+
 export class PlanLineDto {
   @IsOptional()
   @IsInt()
@@ -206,8 +216,8 @@ export class SaveMedicalRecordDto {
 
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => ToothEntryDto)
-  treatment!: ToothEntryDto[];
+  @Type(() => TreatmentEntryDto)
+  treatment!: TreatmentEntryDto[];
 
   @IsOptional()
   @IsString()
