@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  abutmentOptionsForImplant,
-  COVER_SCREW_OPTION,
-} from "./abutment-options";
+import { abutmentOptions, COVER_SCREW_OPTION } from "./abutment-options";
 
-describe("abutmentOptionsForImplant", () => {
-  it("首项为覆盖螺丝，其后按植体直径给出螺丝/基台候选", () => {
-    const options = abutmentOptionsForImplant("Osstem", "4008");
-    expect(options[0]).toBe(COVER_SCREW_OPTION);
-    expect(options).toContain("407R");
-    expect(abutmentOptionsForImplant("Osstem", "4508")).toContain("507R");
+describe("abutmentOptions", () => {
+  it("没有记录时只有覆盖螺丝", () => {
+    expect(abutmentOptions([])).toEqual([COVER_SCREW_OPTION]);
+  });
+
+  it("覆盖螺丝在首项，其后为填过的型号", () => {
+    expect(abutmentOptions(["507", COVER_SCREW_OPTION, "405"])).toEqual([
+      COVER_SCREW_OPTION,
+      "405",
+      "507",
+    ]);
   });
 });

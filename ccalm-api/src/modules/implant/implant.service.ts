@@ -814,6 +814,17 @@ export class ImplantService {
     });
   }
 
+  /** 种植记录里填过的螺丝/基台型号（去重） */
+  async listUsedAbutments() {
+    const rows = await this.prisma.implantTooth.groupBy({
+      by: ["abutment"],
+      where: { abutment: { not: null } },
+    });
+    return [
+      ...new Set(rows.map((r) => r.abutment?.trim() ?? "").filter(Boolean)),
+    ];
+  }
+
   async listInventory() {
     const rows = await this.prisma.implantInventory.findMany({
       orderBy: [{ brand: "asc" }, { model: "asc" }],
