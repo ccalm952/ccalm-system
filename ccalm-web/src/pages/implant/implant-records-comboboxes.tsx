@@ -1,4 +1,12 @@
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
+import {
   Select,
   SelectContent,
   SelectGroup,
@@ -89,26 +97,32 @@ export function ToothModelCombobox({
 /** 螺丝/基台（覆盖螺丝 / 型号等） */
 export function ToothAbutmentCombobox({
   options,
-  implantModel,
   value,
   onValueChange,
 }: {
   options: string[];
-  implantModel: string;
   value: string;
   onValueChange: (v: string) => void;
 }) {
-  const disabled = !implantModel.trim();
-  const items =
-    value && !options.includes(value) ? [value, ...options] : options;
   return (
-    <SingleSelect
-      options={items}
-      value={value}
-      onValueChange={onValueChange}
-      placeholder={disabled ? "请先选择植体" : "螺丝/基台"}
-      disabled={disabled}
-    />
+    <Combobox
+      items={options}
+      value={value || null}
+      onValueChange={(v) => onValueChange(v ?? "")}
+      onInputValueChange={(v) => onValueChange(v)}
+    >
+      <ComboboxInput placeholder="螺丝/基台" />
+      <ComboboxContent>
+        <ComboboxEmpty>暂无匹配，可直接输入新型号</ComboboxEmpty>
+        <ComboboxList>
+          {(item: string) => (
+            <ComboboxItem key={item} value={item}>
+              {item}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
 

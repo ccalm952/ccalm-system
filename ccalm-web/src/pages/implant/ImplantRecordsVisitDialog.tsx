@@ -30,10 +30,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
-import {
-  abutmentOptionsForImplant,
-  GRAFT_OPTIONS,
-} from "@/lib/implant/abutment-options";
+import { abutmentOptions, GRAFT_OPTIONS } from "@/lib/implant/abutment-options";
 import {
   buildImplantAdvice,
   buildImplantTreatmentEntries,
@@ -176,6 +173,7 @@ function ToothRows<T extends ToothLine>({
   rows,
   brands,
   modelsByBrand,
+  abutments,
   setRows,
   onRemove,
   addAriaLabels,
@@ -183,6 +181,7 @@ function ToothRows<T extends ToothLine>({
   rows: T[];
   brands: string[];
   modelsByBrand: Map<string, string[]>;
+  abutments: string[];
   setRows: React.Dispatch<React.SetStateAction<T[]>>;
   onRemove: (index: number) => void;
   addAriaLabels: boolean;
@@ -235,7 +234,6 @@ function ToothRows<T extends ToothLine>({
                         update(index, {
                           implantBrand: value,
                           implantModel: "",
-                          abutment: "",
                         })
                       }
                     />
@@ -250,7 +248,6 @@ function ToothRows<T extends ToothLine>({
                       onValueChange={(value) =>
                         update(index, {
                           implantModel: value,
-                          abutment: "",
                         })
                       }
                     />
@@ -259,11 +256,7 @@ function ToothRows<T extends ToothLine>({
                 <Field orientation="vertical">
                   <FieldContent>
                     <ToothAbutmentCombobox
-                      options={abutmentOptionsForImplant(
-                        row.implantBrand,
-                        row.implantModel,
-                      )}
-                      implantModel={row.implantModel}
+                      options={abutments}
                       value={row.abutment}
                       onValueChange={(value) =>
                         update(index, { abutment: value })
@@ -382,6 +375,11 @@ export function ImplantRecordsVisitDialog({
     () => inventoryModels(inventoryRows),
     [inventoryRows],
   );
+  const [usedAbutments, setUsedAbutments] = React.useState<string[]>([]);
+  const abutments = React.useMemo(
+    () => abutmentOptions(usedAbutments),
+    [usedAbutments],
+  );
   const [suggestions, setSuggestions] = React.useState<AddSuggestion[]>([]);
   const [suggestDismissed, setSuggestDismissed] = React.useState(false);
   const suggestTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -448,6 +446,11 @@ export function ImplantRecordsVisitDialog({
       .catch(() => {
         if (!cancelled) setInventoryRows([]);
       });
+    void api<string[]>("GET", "/implant/abutments")
+      .then((rows) => {
+        if (!cancelled) setUsedAbutments(rows);
+      })
+      .catch((error) => toast.error(errorMessage(error)));
     return () => {
       cancelled = true;
     };
@@ -1087,6 +1090,7 @@ export function ImplantRecordsVisitDialog({
                 rows={editTeeth}
                 brands={brands}
                 modelsByBrand={modelsByBrand}
+                abutments={abutments}
                 setRows={setEditTeeth}
                 onRemove={removeEditTooth}
                 addAriaLabels={false}
@@ -1096,6 +1100,7 @@ export function ImplantRecordsVisitDialog({
                 rows={teeth}
                 brands={brands}
                 modelsByBrand={modelsByBrand}
+                abutments={abutments}
                 setRows={setTeeth}
                 onRemove={removeAddTooth}
                 addAriaLabels

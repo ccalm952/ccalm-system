@@ -81,6 +81,11 @@ export class ImplantController {
     );
   }
 
+  @Get("abutments")
+  abutments() {
+    return this.implant.listUsedAbutments();
+  }
+
   @Get("inventory")
   inventory() {
     return this.implant.listInventory();
