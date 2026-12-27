@@ -98,7 +98,7 @@ export function normalizeImplantEmrTemplate(
 }
 
 /**
- * 按种植牙位匹配初诊治疗计划组（与 e看牙导入打分同思路，处置文案固定为「种植」）。
+ * 按种植牙位匹配初诊治疗计划组（处置文案固定为「种植」）。
  * 无重叠则返回 null，不强行挂第一行。
  */
 export function matchPlanItemForImplant(
