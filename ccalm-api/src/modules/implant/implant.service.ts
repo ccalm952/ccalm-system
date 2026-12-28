@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import dayjs from "dayjs";
 
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -29,12 +29,20 @@ import {
   formatImplantPhase2Remark,
   implantEmrDoctor,
   implantEmrNurse,
-  isImplantManagedRemark,
   matchPlanItemForImplant,
   normalizeImplantEmrTemplate,
   type ImplantEmrTemplate,
 } from "./implant-emr";
-import { planGroupLabel } from "../medical-records/record-rules";
+import {
+  applyImplantToRecord,
+  type ImplantSnapshot,
+  removeImplantFromRecord,
+} from "./implant-record";
+import {
+  normalizeToothEntries,
+  normalizeTreatmentEntries,
+  planGroupLabel,
+} from "../medical-records/record-rules";
 import {
   implantCountsForPending,
   remainingPendingTeeth,
@@ -64,6 +72,18 @@ export type ImplantRecordRow = {
   abutment: string | null;
   graft: string | null;
 };
+
+const IMPLANT_RECORD_INCLUDE = {
+  visit: true,
+  planItemVisits: { select: { planItemId: true } },
+  _count: {
+    select: { planLineCompletions: true, planItems: true, images: true },
+  },
+} satisfies Prisma.MedicalRecordInclude;
+
+type ImplantRecord = Prisma.MedicalRecordGetPayload<{
+  include: typeof IMPLANT_RECORD_INCLUDE;
+}>;
 
 @Injectable()
 export class ImplantService {
@@ -193,21 +213,14 @@ export class ImplantService {
         include: { teeth: true },
       });
 
-      const doctor = implantEmrDoctor(visit.doctor);
-      const patientVisit = await this.ensureVisitRecord(tx, {
+      await this.syncImplantMedicalRecord(tx, {
         patientId: patient.id,
         visitDate: visit.visitDate,
-        doctor,
-      });
-      await this.syncImplantTeeth(tx, patient.id, visit.visitDate);
-      await this.upsertImplantMedicalRecord(tx, {
-        patientId: patient.id,
-        visitDate: visit.visitDate,
-        patientVisitId: patientVisit.id,
-        doctor,
+        doctor: implantEmrDoctor(visit.doctor),
         nurse: implantEmrNurse(visit.staff),
         emrTemplate: normalizeImplantEmrTemplate(dto.emrTemplate),
       });
+      await this.syncImplantTeeth(tx, patient.id, visit.visitDate);
 
       await this.consumePending(
         tx,
@@ -220,7 +233,7 @@ export class ImplantService {
   }
 
   /**
-   * 种植记录同时生成「就诊」：当天已有未完成就诊就复用（缺预约则补一条），
+   * 种植记录同时生成「就诊」：当天已有未完成且没写病历的就诊就复用（缺预约则补一条），
    * 否则新建就诊 + 预约，患者就诊记录、病历与工作台都能看到这次种植。
    */
   private async ensureVisitRecord(
@@ -230,7 +243,12 @@ export class ImplantService {
     const { patientId, visitDate } = params;
     const doctor = params.doctor?.trim() || "";
     const open = await tx.patientVisit.findFirst({
-      where: { patientId, visitDate, status: { in: OPEN_VISIT_STATUSES } },
+      where: {
+        patientId,
+        visitDate,
+        status: { in: OPEN_VISIT_STATUSES },
+        medicalRecords: { none: {} },
+      },
       orderBy: { id: "desc" },
     });
 
@@ -425,40 +443,23 @@ export class ImplantService {
           visit.visitDate,
         );
         // 旧日若还剩别的种植记录，刷新其自动病历
-        await this.refreshImplantMedicalRecord(
-          tx,
-          visit.patientId,
-          visit.visitDate,
-          doctor,
-          nurse,
-          emrTemplate,
-        );
-        const patientVisit = await this.ensureVisitRecord(tx, {
+        await this.syncImplantMedicalRecord(tx, {
           patientId: visit.patientId,
-          visitDate: dto.visitDate,
-          doctor,
-        });
-        await this.syncImplantTeeth(tx, visit.patientId, visit.visitDate);
-        await this.syncImplantTeeth(tx, visit.patientId, nextDate);
-        await this.upsertImplantMedicalRecord(tx, {
-          patientId: visit.patientId,
-          visitDate: nextDate,
-          patientVisitId: patientVisit.id,
+          visitDate: visit.visitDate,
           doctor,
           nurse,
           emrTemplate,
         });
-      } else {
-        await this.syncImplantTeeth(tx, visit.patientId, nextDate);
-        await this.refreshImplantMedicalRecord(
-          tx,
-          visit.patientId,
-          nextDate,
-          doctor,
-          nurse,
-          emrTemplate,
-        );
+        await this.syncImplantTeeth(tx, visit.patientId, visit.visitDate);
       }
+      await this.syncImplantMedicalRecord(tx, {
+        patientId: visit.patientId,
+        visitDate: nextDate,
+        doctor,
+        nurse,
+        emrTemplate,
+      });
+      await this.syncImplantTeeth(tx, visit.patientId, nextDate);
 
       return { ok: true };
     });
@@ -498,15 +499,14 @@ export class ImplantService {
       await this.consumePending(tx, visit.patientId, visit.visitDate, [
         tooth.toothNo,
       ]);
-      await this.syncImplantTeeth(tx, visit.patientId, visit.visitDate);
-      await this.refreshImplantMedicalRecord(
-        tx,
-        visit.patientId,
-        visit.visitDate,
-        implantEmrDoctor(visit.doctor),
-        implantEmrNurse(visit.staff),
+      await this.syncImplantMedicalRecord(tx, {
+        patientId: visit.patientId,
+        visitDate: visit.visitDate,
+        doctor: implantEmrDoctor(visit.doctor),
+        nurse: implantEmrNurse(visit.staff),
         emrTemplate,
-      );
+      });
+      await this.syncImplantTeeth(tx, visit.patientId, visit.visitDate);
       return tooth;
     });
   }
@@ -537,15 +537,14 @@ export class ImplantService {
         visit.patientId,
         visit.visitDate,
       );
-      await this.syncImplantTeeth(tx, visit.patientId, visit.visitDate);
-      await this.refreshImplantMedicalRecord(
-        tx,
-        visit.patientId,
-        visit.visitDate,
-        implantEmrDoctor(visit.doctor),
-        implantEmrNurse(visit.staff),
+      await this.syncImplantMedicalRecord(tx, {
+        patientId: visit.patientId,
+        visitDate: visit.visitDate,
+        doctor: implantEmrDoctor(visit.doctor),
+        nurse: implantEmrNurse(visit.staff),
         emrTemplate,
-      );
+      });
+      await this.syncImplantTeeth(tx, visit.patientId, visit.visitDate);
     });
     return { ok: true };
   }
@@ -574,7 +573,34 @@ export class ImplantService {
     });
   }
 
-  /** 当天已没有种植记录时，删掉自动病历；仅删备注为「种植就诊」的自动就诊与预约 */
+  /** 种植记录自动生成的病历，按标记认，不看备注文字 */
+  private findImplantRecords(
+    tx: Prisma.TransactionClient,
+    patientId: number,
+    visitDate: string,
+  ) {
+    return tx.medicalRecord.findMany({
+      where: {
+        patientId,
+        visitDate,
+        implantSnapshot: { not: Prisma.DbNull },
+      },
+      include: IMPLANT_RECORD_INCLUDE,
+      orderBy: { id: "desc" },
+    });
+  }
+
+  /** 计划关联仍是自动挂的那条、也没勾过完成，才由种植流程改动 */
+  private isPlanLinkUntouched(record: ImplantRecord): boolean {
+    const { planItemId } = record.implantSnapshot as ImplantSnapshot;
+    const linked = record.planItemVisits.map((v) => v.planItemId);
+    return (
+      record._count.planLineCompletions === 0 &&
+      linked.join() === (planItemId == null ? "" : String(planItemId))
+    );
+  }
+
+  /** 当天已没有种植记录时，删掉自动病历（医生补写过的只去掉自动内容）及空的自动就诊与预约 */
   private async cleanupImplantVisitRecord(
     tx: Prisma.TransactionClient,
     patientId: number,
@@ -585,95 +611,75 @@ export class ImplantService {
     });
     if (left > 0) return;
 
-    const dayRecords = await tx.medicalRecord.findMany({
-      where: { patientId, visitDate },
-      select: { id: true, remark: true },
-    });
-    const managedIds = dayRecords
-      .filter((r) => isImplantManagedRemark(r.remark))
-      .map((r) => r.id);
-    if (managedIds.length) {
-      await tx.medicalRecord.deleteMany({ where: { id: { in: managedIds } } });
-    }
-
-    const visit = await tx.patientVisit.findFirst({
-      where: { patientId, visitDate, remark: IMPLANT_VISIT_REMARK },
-      orderBy: { id: "desc" },
-    });
-    if (!visit) return;
-
-    await tx.appointment.deleteMany({ where: { visitId: visit.id } });
-    await tx.patientVisit.delete({ where: { id: visit.id } });
-  }
-
-  /**
-   * 按当日种植牙刷新自动病历：有牙则 ensure+upsert，无牙则 cleanup 已处理。
-   * 已 completed 的种植就诊直接复用，避免再开一条。
-   */
-  private async refreshImplantMedicalRecord(
-    tx: Prisma.TransactionClient,
-    patientId: number,
-    visitDate: string,
-    doctor: string,
-    nurse: string,
-    emrTemplate: ImplantEmrTemplate = normalizeImplantEmrTemplate(null),
-  ) {
-    const left = await tx.implantVisit.count({
-      where: { patientId, visitDate },
-    });
-    if (left === 0) return;
-
-    let patientVisit = await tx.patientVisit.findFirst({
-      where: { patientId, visitDate, remark: IMPLANT_VISIT_REMARK },
-      orderBy: { id: "desc" },
-    });
-    if (!patientVisit) {
-      patientVisit = await this.ensureVisitRecord(tx, {
-        patientId,
-        visitDate,
-        doctor,
-      });
-    } else if (doctor) {
-      // 已有种植就诊时也覆盖医生，避免种植记录改医生后就诊仍停在旧值/兜底值
-      await tx.patientVisit.update({
-        where: { id: patientVisit.id },
-        data: { doctor },
-      });
-      await tx.appointment.updateMany({
-        where: { visitId: patientVisit.id },
-        data: { doctor },
-      });
-    }
-    await this.upsertImplantMedicalRecord(tx, {
+    for (const record of await this.findImplantRecords(
+      tx,
       patientId,
       visitDate,
-      patientVisitId: patientVisit.id,
-      doctor,
-      nurse,
-      emrTemplate,
+    )) {
+      const kept = removeImplantFromRecord(
+        {
+          ...record,
+          treatment: normalizeTreatmentEntries(record.treatment),
+        },
+        record.implantSnapshot as ImplantSnapshot,
+      );
+      const written =
+        record.type !== "return" ||
+        kept.treatment.length > 0 ||
+        Boolean(
+          kept.advice ||
+          kept.remark ||
+          record.chiefComplaint ||
+          record.presentIllness ||
+          record.pastHistory ||
+          record.auxiliaryExam,
+        ) ||
+        normalizeToothEntries(record.oralExam).length > 0 ||
+        normalizeToothEntries(record.diagnosis).length > 0 ||
+        record._count.planLineCompletions > 0 ||
+        record._count.planItems > 0 ||
+        record._count.images > 0;
+      if (!written) {
+        await tx.medicalRecord.delete({ where: { id: record.id } });
+        continue;
+      }
+      if (this.isPlanLinkUntouched(record)) {
+        await tx.planItemVisit.deleteMany({ where: { recordId: record.id } });
+      }
+      await tx.medicalRecord.update({
+        where: { id: record.id },
+        data: { ...kept, implantSnapshot: Prisma.DbNull },
+      });
+    }
+
+    const visits = await tx.patientVisit.findMany({
+      where: {
+        patientId,
+        visitDate,
+        remark: IMPLANT_VISIT_REMARK,
+        medicalRecords: { none: {} },
+        chargeOrders: { none: {} },
+        chargePayments: { none: {} },
+      },
+      select: { id: true },
     });
+    const visitIds = visits.map((v) => v.id);
+    await tx.appointment.deleteMany({ where: { visitId: { in: visitIds } } });
+    await tx.patientVisit.deleteMany({ where: { id: { in: visitIds } } });
   }
 
-  /** 覆盖种植就诊上的自动/二期备注病历；已有无关人工病历则不碰 */
-  private async upsertImplantMedicalRecord(
+  /** 按当日种植牙更新自动病历，没有则新建；手写的病历一律不碰 */
+  private async syncImplantMedicalRecord(
     tx: Prisma.TransactionClient,
     params: {
       patientId: number;
       visitDate: string;
-      patientVisitId: number;
       doctor: string;
       nurse: string;
-      emrTemplate?: ImplantEmrTemplate;
+      emrTemplate: ImplantEmrTemplate;
     },
   ) {
-    const {
-      patientId,
-      visitDate,
-      patientVisitId,
-      doctor,
-      nurse,
-      emrTemplate = normalizeImplantEmrTemplate(null),
-    } = params;
+    const { patientId, visitDate, doctor, nurse, emrTemplate } = params;
     const implantRows = await tx.implantVisit.findMany({
       where: { patientId, visitDate },
       include: {
@@ -683,104 +689,113 @@ export class ImplantService {
       },
       orderBy: { id: "asc" },
     });
+    if (!implantRows.length) return;
+
+    const [record] = await this.findImplantRecords(tx, patientId, visitDate);
+    const patientVisit =
+      record?.visit ??
+      (await this.ensureVisitRecord(tx, { patientId, visitDate, doctor }));
+
     const implantTeeth = implantRows.flatMap((r) => r.teeth);
-    const treatment = buildImplantTreatmentEntries(implantTeeth, emrTemplate);
-    if (!treatment.length) return;
+    const [entry] = buildImplantTreatmentEntries(implantTeeth, emrTemplate);
+    if (!entry) return;
     const phase2Months =
       implantRows
         .map((r) => r.remark?.trim() ?? "")
         .find((r) => /^\d+$/.test(r)) ?? "";
-    const advice = buildImplantAdvice(emrTemplate, phase2Months);
-    const emrBody = {
-      chiefComplaint: "",
-      presentIllness: "",
-      oralExam: [],
-      auxiliaryExam: "",
-      diagnosis: [],
-      treatment,
-      advice,
+    const next = {
+      entry,
+      advice: buildImplantAdvice(emrTemplate, phase2Months),
       remark: formatImplantPhase2Remark(phase2Months),
+      doctor,
+      nurse,
+    };
+    const snapshot = {
+      text: entry.text,
+      advice: next.advice,
+      remark: next.remark,
+      doctor,
+      nurse,
     };
 
-    const onVisit = await tx.medicalRecord.findMany({
-      where: { visitId: patientVisitId },
-      select: { id: true, remark: true },
-    });
-    const auto =
-      onVisit.find((r) => isImplantManagedRemark(r.remark)) ??
-      (onVisit.length === 1 ? onVisit[0] : undefined);
-    if (!auto && onVisit.length > 0) return;
-
-    let recordId: number;
-    if (auto) {
-      await tx.medicalRecord.update({
-        where: { id: auto.id },
-        data: {
-          visitDate,
-          doctor,
-          nurse,
-          ...emrBody,
-        },
-      });
-      recordId = auto.id;
-    } else {
-      const created = await tx.medicalRecord.create({
+    if (!record) {
+      const planItemId = await this.findImplantPlanItemId(
+        tx,
+        patientId,
+        visitDate,
+        implantTeeth,
+      );
+      await tx.medicalRecord.create({
         data: {
           patientId,
-          visitId: patientVisitId,
+          visitId: patientVisit.id,
           type: "return",
           visitDate,
-          visitTime: "",
           doctor,
           nurse,
-          ...emrBody,
+          treatment: [{ ...entry, implant: true }],
+          advice: next.advice,
+          remark: next.remark,
+          implantSnapshot: { ...snapshot, planItemId },
+          ...(planItemId != null
+            ? { planItemVisits: { create: { planItemId } } }
+            : {}),
         },
       });
-      recordId = created.id;
+      await this.completeImplantVisit(tx, patientVisit.id, doctor);
+      return;
     }
 
-    await this.syncImplantPlanVisit(tx, {
-      patientId,
-      visitDate,
-      recordId,
-      toothNos: implantTeeth
-        .map((t) => t.toothNo?.trim() ?? "")
-        .filter(Boolean),
-    });
-
-    await tx.patientVisit.update({
-      where: { id: patientVisitId },
+    const previous = record.implantSnapshot as ImplantSnapshot;
+    let planItemId = previous.planItemId;
+    if (this.isPlanLinkUntouched(record)) {
+      planItemId = await this.findImplantPlanItemId(
+        tx,
+        patientId,
+        visitDate,
+        implantTeeth,
+      );
+      await tx.planItemVisit.deleteMany({ where: { recordId: record.id } });
+      if (planItemId != null) {
+        await tx.planItemVisit.create({
+          data: { recordId: record.id, planItemId },
+        });
+      }
+    }
+    const content = applyImplantToRecord(
+      { ...record, treatment: normalizeTreatmentEntries(record.treatment) },
+      previous,
+      next,
+    );
+    await tx.medicalRecord.update({
+      where: { id: record.id },
       data: {
-        doctor,
-        status: "completed",
-        completedAt: new Date(),
+        ...content,
+        visitId: patientVisit.id,
+        implantSnapshot: { ...snapshot, planItemId },
       },
     });
-    await tx.appointment.updateMany({
-      where: { visitId: patientVisitId },
-      data: {
-        doctor,
-        status: "completed",
-        completedAt: new Date(),
-      },
-    });
+    await this.completeImplantVisit(tx, patientVisit.id, content.doctor);
   }
 
-  /** 按种植牙位挂到未终止初诊的治疗计划组；无重叠则清空自动关联 */
-  private async syncImplantPlanVisit(
+  private async completeImplantVisit(
     tx: Prisma.TransactionClient,
-    params: {
-      patientId: number;
-      visitDate: string;
-      recordId: number;
-      toothNos: string[];
-    },
+    visitId: number,
+    doctor: string,
   ) {
-    const { patientId, visitDate, recordId, toothNos } = params;
-    await tx.planLineCompletion.deleteMany({ where: { recordId } });
-    await tx.planItemVisit.deleteMany({ where: { recordId } });
-    if (!toothNos.length) return;
+    const data = { doctor, status: "completed", completedAt: new Date() };
+    await tx.patientVisit.update({ where: { id: visitId }, data });
+    await tx.appointment.updateMany({ where: { visitId }, data });
+  }
 
+  /** 按种植牙位找未终止初诊的治疗计划组；无重叠则为空 */
+  private async findImplantPlanItemId(
+    tx: Prisma.TransactionClient,
+    patientId: number,
+    visitDate: string,
+    teeth: { toothNo: string | null }[],
+  ): Promise<number | null> {
+    const toothNos = teeth.map((t) => t.toothNo?.trim() ?? "").filter(Boolean);
     const initials = await tx.medicalRecord.findMany({
       where: {
         patientId,
@@ -795,23 +810,16 @@ export class ImplantService {
       },
       orderBy: [{ visitDate: "desc" }, { id: "desc" }],
     });
-    const candidates = initials.flatMap((r) =>
-      r.planItems.map((p) => ({
-        id: p.id,
-        teeth: p.teeth,
-        text: planGroupLabel(p.lines),
-      })),
+    return matchPlanItemForImplant(
+      toothNos,
+      initials.flatMap((r) =>
+        r.planItems.map((p) => ({
+          id: p.id,
+          teeth: p.teeth,
+          text: planGroupLabel(p.lines),
+        })),
+      ),
     );
-    const planItemId = matchPlanItemForImplant(toothNos, candidates);
-    if (planItemId == null) return;
-    const planItem = initials
-      .flatMap((r) => r.planItems)
-      .find((p) => p.id === planItemId);
-    if (!planItem) return;
-    await tx.planItemVisit.createMany({
-      data: [{ recordId, planItemId }],
-      skipDuplicates: true,
-    });
   }
 
   /** 种植记录里填过的螺丝/基台型号（去重） */

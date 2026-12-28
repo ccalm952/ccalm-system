@@ -10,6 +10,8 @@ export type ToothEntry = { teeth: string; text: string };
 export type TreatmentEntry = ToothEntry & {
   labImpress?: boolean;
   labSeated?: boolean;
+  /** 由种植记录自动写入的行 */
+  implant?: boolean;
 };
 
 /** 计划组内收费明细；完成与复诊挂接按行 */
@@ -254,6 +256,7 @@ export function cleanTreatmentEntries(
       };
       if (e.labImpress) entry.labImpress = true;
       if (e.labSeated) entry.labSeated = true;
+      if (e.implant) entry.implant = true;
       return entry;
     })
     .filter((e) => e.teeth || e.text);
