@@ -42,7 +42,9 @@ npx shadcn@latest diff <组件名>   # 有 diff 再 overwrite
 | `combobox.tsx` | `ComboboxInput` | `w-full`（非 `w-auto`），表单里铺满；外包 `ComboboxPrimitive.InputGroup`，下拉按整颗输入框定位 |
 | `combobox.tsx` | `ComboboxContent` | 默认 `align="center"`；宽/最小宽 `anchor+6px`（非 `w-(--anchor-width)` + `min-w anchor+spacing(7)`） |
 | `combobox.tsx` | `ComboboxList` | `p-[3px]`（非 `p-1`） |
-| `combobox.tsx` | `ComboboxItem` | `rounded-[15px]`（非 `rounded-xl`） |
+| `combobox.tsx` | `ComboboxItem` | `rounded-[15px]`（非 `rounded-xl`）；`pl-[11px]`（非 `pl-2`），文本与触发器对齐 |
+| `select.tsx` | `SelectContent` | 去掉 `min-w-36`，面板与触发器等宽 |
+| `select.tsx` | `SelectItem` | 左内边距 `pl-[13px]`，在 `SelectGroup` 内为 `pl-[9px]`（非 `pl-2`），文字左缘对齐触发器边框+`px-3` |
 
 ## 已删除的 registry 组件
 
