@@ -41,10 +41,7 @@ import {
   type VisitKind,
   type VisitStatus,
 } from "@/lib/visits/visit-options";
-import {
-  medicalRecordTypeLabel,
-  type MedicalRecordType,
-} from "@/lib/medical-records/record-types";
+import type { MedicalRecordType } from "@/lib/medical-records/record-types";
 
 type TodayVisit = {
   key: string;
@@ -169,6 +166,7 @@ type ListTab =
   | "followUpTask"
   | "followUp"
   | "pendingCourse"
+  | "pendingOrthoCourse"
   | "labCase";
 
 type LabCaseStatusFilter = Extract<
@@ -234,6 +232,80 @@ function PatientLink({
   );
 }
 
+function PendingCourseTable({
+  courses,
+  emptyText,
+}: {
+  courses: PendingCourse[];
+  emptyText: string;
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>姓名</TableHead>
+          <TableHead>手机</TableHead>
+          <TableHead>病历号</TableHead>
+          <TableHead>初诊日期</TableHead>
+          <TableHead>进度</TableHead>
+          <TableHead>牙位</TableHead>
+          <TableHead>待完成计划</TableHead>
+          <TableHead>上次就诊</TableHead>
+          <TableHead>距离上次就诊</TableHead>
+          <TableHead>医生</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {courses.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={10} className="text-muted-foreground">
+              {emptyText}
+            </TableCell>
+          </TableRow>
+        ) : (
+          courses.flatMap((c) => {
+            const span = c.pendingItems.length;
+            return c.pendingItems.map((item, index) => (
+              <TableRow key={`${c.recordId}-${index}`}>
+                {index === 0 ? (
+                  <>
+                    <TableCell rowSpan={span}>
+                      <PatientLink
+                        id={c.patientId}
+                        name={c.name}
+                        to={`${ROUTES.patients.detail(c.patientId)}?tab=records&record=${c.recordId}`}
+                      />
+                    </TableCell>
+                    <TableCell rowSpan={span}>{c.phone}</TableCell>
+                    <TableCell rowSpan={span}>{c.chartNo}</TableCell>
+                    <TableCell rowSpan={span}>{c.firstVisitDate}</TableCell>
+                    <TableCell rowSpan={span}>
+                      {c.doneCount}/{c.totalCount}
+                    </TableCell>
+                  </>
+                ) : null}
+                <TableCell className="overflow-hidden p-0">
+                  <TeethCell teeth={item.teeth} />
+                </TableCell>
+                <TableCell>{item.text}</TableCell>
+                {index === 0 ? (
+                  <>
+                    <TableCell rowSpan={span}>{c.lastVisitDate}</TableCell>
+                    <TableCell rowSpan={span}>
+                      {c.daysSinceLastVisit}天
+                    </TableCell>
+                    <TableCell rowSpan={span}>{c.doctor}</TableCell>
+                  </>
+                ) : null}
+              </TableRow>
+            ));
+          })
+        )}
+      </TableBody>
+    </Table>
+  );
+}
+
 export function WorkbenchPage() {
   const { me } = useAuth();
   const canEditRecord = can(me, "record.edit");
@@ -267,6 +339,12 @@ export function WorkbenchPage() {
   const pendingRecordVisits = data?.pendingRecordVisits ?? [];
   const followUps = data?.followUps ?? [];
   const pendingCourses = data?.pendingCourses ?? [];
+  const pendingRegularCourses = pendingCourses.filter(
+    (c) => c.type === "first",
+  );
+  const pendingOrthoCourses = pendingCourses.filter(
+    (c) => c.type === "orthoFirst",
+  );
   const followUpTasks = data?.followUpTasks ?? [];
   const labCases = data?.labCases ?? [];
   const labCaseCounts = data?.labCaseCounts ?? {
@@ -372,8 +450,13 @@ export function WorkbenchPage() {
             />
             <StatItem
               label="待完成治疗"
-              value={pendingCourses.length}
+              value={pendingRegularCourses.length}
               onClick={() => setTab("pendingCourse")}
+            />
+            <StatItem
+              label="正畸待完成治疗"
+              value={pendingOrthoCourses.length}
+              onClick={() => setTab("pendingOrthoCourse")}
             />
             <StatItem
               label="待写病历"
@@ -447,6 +530,13 @@ export function WorkbenchPage() {
                 onClick={() => setTab("pendingCourse")}
               >
                 待完成治疗
+              </Button>
+              <Button
+                type="button"
+                variant={tab === "pendingOrthoCourse" ? "default" : "outline"}
+                onClick={() => setTab("pendingOrthoCourse")}
+              >
+                正畸待完成治疗
               </Button>
               <Button
                 type="button"
@@ -646,82 +736,15 @@ export function WorkbenchPage() {
                   </TableBody>
                 </Table>
               ) : tab === "pendingCourse" ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>姓名</TableHead>
-                      <TableHead>手机</TableHead>
-                      <TableHead>病历号</TableHead>
-                      <TableHead>类型</TableHead>
-                      <TableHead>初诊日期</TableHead>
-                      <TableHead>进度</TableHead>
-                      <TableHead>牙位</TableHead>
-                      <TableHead>待完成计划</TableHead>
-                      <TableHead>上次就诊</TableHead>
-                      <TableHead>距离上次就诊</TableHead>
-                      <TableHead>医生</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pendingCourses.length === 0 ? (
-                      <TableRow>
-                        <TableCell
-                          colSpan={11}
-                          className="text-muted-foreground"
-                        >
-                          暂无待完成治疗
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      pendingCourses.flatMap((c) => {
-                        const span = c.pendingItems.length;
-                        return c.pendingItems.map((item, index) => (
-                          <TableRow key={`${c.recordId}-${index}`}>
-                            {index === 0 ? (
-                              <>
-                                <TableCell rowSpan={span}>
-                                  <PatientLink
-                                    id={c.patientId}
-                                    name={c.name}
-                                    to={`${ROUTES.patients.detail(c.patientId)}?tab=records&record=${c.recordId}`}
-                                  />
-                                </TableCell>
-                                <TableCell rowSpan={span}>{c.phone}</TableCell>
-                                <TableCell rowSpan={span}>
-                                  {c.chartNo}
-                                </TableCell>
-                                <TableCell rowSpan={span}>
-                                  {medicalRecordTypeLabel(c.type)}
-                                </TableCell>
-                                <TableCell rowSpan={span}>
-                                  {c.firstVisitDate}
-                                </TableCell>
-                                <TableCell rowSpan={span}>
-                                  {c.doneCount}/{c.totalCount}
-                                </TableCell>
-                              </>
-                            ) : null}
-                            <TableCell className="overflow-hidden p-0">
-                              <TeethCell teeth={item.teeth} />
-                            </TableCell>
-                            <TableCell>{item.text}</TableCell>
-                            {index === 0 ? (
-                              <>
-                                <TableCell rowSpan={span}>
-                                  {c.lastVisitDate}
-                                </TableCell>
-                                <TableCell rowSpan={span}>
-                                  {c.daysSinceLastVisit}天
-                                </TableCell>
-                                <TableCell rowSpan={span}>{c.doctor}</TableCell>
-                              </>
-                            ) : null}
-                          </TableRow>
-                        ));
-                      })
-                    )}
-                  </TableBody>
-                </Table>
+                <PendingCourseTable
+                  courses={pendingRegularCourses}
+                  emptyText="暂无待完成治疗"
+                />
+              ) : tab === "pendingOrthoCourse" ? (
+                <PendingCourseTable
+                  courses={pendingOrthoCourses}
+                  emptyText="暂无正畸待完成治疗"
+                />
               ) : tab === "labCase" ? (
                 <Table>
                   <TableHeader>
