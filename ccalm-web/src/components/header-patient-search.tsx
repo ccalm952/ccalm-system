@@ -136,7 +136,7 @@ export function HeaderPatientSearch() {
             <ComboboxItem
               key={p.id}
               value={p}
-              className="flex-col items-start gap-0.5 py-2 pr-2"
+              className="flex-col items-start gap-0.5 py-2 pr-2 pl-2"
             >
               <span className="font-medium">{p.name}</span>
               <span className="w-full truncate text-xs text-muted-foreground">

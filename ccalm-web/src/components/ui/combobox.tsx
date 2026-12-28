@@ -159,8 +159,8 @@ function ComboboxItem({
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        // CCALM: 选项圆角 15px，与种植配台下拉一致（官方 rounded-xl）
-        "relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-[15px] py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // CCALM: 选项圆角 15px，与种植配台下拉一致（官方 rounded-xl）；左内边距 11px，抵消面板比锚点宽出的 3px，文本与触发器对齐
+        "relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-[15px] py-1.5 pr-8 pl-[11px] text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
