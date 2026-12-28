@@ -24,8 +24,6 @@ export type ToothEntry = { teeth: string; text: string };
 export type TreatmentEntry = ToothEntry & {
   labImpress?: boolean;
   labSeated?: boolean;
-  /** 由种植记录自动写入的行 */
-  implant?: boolean;
 };
 
 /** 病历正文里的半角逗号统一成全角 */
@@ -149,7 +147,6 @@ export function normalizeTreatmentEntries(raw: unknown): TreatmentEntry[] {
         text?: unknown;
         labImpress?: unknown;
         labSeated?: unknown;
-        implant?: unknown;
       }) => {
         const entry: TreatmentEntry = {
           teeth:
@@ -161,7 +158,6 @@ export function normalizeTreatmentEntries(raw: unknown): TreatmentEntry[] {
         };
         if (e?.labImpress === true) entry.labImpress = true;
         if (e?.labSeated === true) entry.labSeated = true;
-        if (e?.implant === true) entry.implant = true;
         return entry;
       },
     )

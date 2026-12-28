@@ -12,8 +12,8 @@ import {
 
 import { AddInventoryDto, UpdateInventoryDto } from "./dto/inventory.dto";
 import {
-  AppendImplantToothDto,
   CreateImplantVisitDto,
+  ImplantToothInputDto,
 } from "./dto/create-visit.dto";
 import {
   CreateImplantPendingDto,
@@ -59,7 +59,7 @@ export class ImplantController {
   @Post("visits/:visitId/teeth")
   appendTooth(
     @Param("visitId", ParseIntPipe) visitId: number,
-    @Body() dto: AppendImplantToothDto,
+    @Body() dto: ImplantToothInputDto,
   ) {
     return this.implant.appendToothToVisit(visitId, dto);
   }
@@ -68,7 +68,6 @@ export class ImplantController {
   deleteVisit(
     @Param("visitId", ParseIntPipe) visitId: number,
     @Query("toothId") toothId?: string,
-    @Query("emrTemplate") emrTemplate?: string,
   ) {
     const tid =
       toothId != null && toothId !== ""
@@ -77,7 +76,6 @@ export class ImplantController {
     return this.implant.deleteVisitRow(
       visitId,
       tid != null && !Number.isNaN(tid) ? tid : undefined,
-      emrTemplate,
     );
   }
 
