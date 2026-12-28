@@ -118,16 +118,14 @@ describe("record-types", () => {
     ).toEqual([{ teeth: "36", text: "充填" }]);
   });
 
-  it("清理处置时保留取模、戴入和种植标记", () => {
+  it("清理处置时保留取模和戴入勾选", () => {
     expect(
       cleanTreatmentEntries([
         { teeth: " 36 ", text: " 备牙 ", labImpress: true, labSeated: true },
         { teeth: "", text: "" },
-        { teeth: "37", text: "种植", implant: true },
       ]),
     ).toEqual([
       { teeth: "36", text: "备牙", labImpress: true, labSeated: true },
-      { teeth: "37", text: "种植", implant: true },
     ]);
   });
 

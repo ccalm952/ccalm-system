@@ -38,11 +38,6 @@ export class TreatmentEntryDto extends ToothEntryDto {
   @IsOptional()
   @IsBoolean()
   labSeated?: boolean;
-
-  /** 由种植记录自动写入的行 */
-  @IsOptional()
-  @IsBoolean()
-  implant?: boolean;
 }
 
 export class PlanLineDto {

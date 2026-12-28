@@ -280,7 +280,7 @@ describe("normalizeToothEntries", () => {
 });
 
 describe("normalizeTreatmentEntries", () => {
-  it("保留取模、戴入和种植标记，其它额外字段丢掉", () => {
+  it("保留取模和戴入勾选，其它额外字段丢掉", () => {
     expect(
       normalizeTreatmentEntries([
         {
@@ -288,19 +288,12 @@ describe("normalizeTreatmentEntries", () => {
           text: " 取模 ",
           labImpress: true,
           labSeated: true,
-          implant: true,
           extra: 1,
         },
         { teeth: "11", text: "充填", labImpress: false },
       ]),
     ).toEqual([
-      {
-        teeth: "36",
-        text: "取模",
-        labImpress: true,
-        labSeated: true,
-        implant: true,
-      },
+      { teeth: "36", text: "取模", labImpress: true, labSeated: true },
       { teeth: "11", text: "充填" },
     ]);
   });

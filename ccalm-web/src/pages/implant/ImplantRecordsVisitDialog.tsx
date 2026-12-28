@@ -31,12 +31,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
 import { abutmentOptions, GRAFT_OPTIONS } from "@/lib/implant/abutment-options";
-import {
-  buildImplantAdvice,
-  buildImplantTreatmentEntries,
-  DEFAULT_IMPLANT_EMR_TEMPLATE,
-  formatImplantPhase2Remark,
-} from "@/lib/implant/emr-templates";
 import { parseTeethStrict } from "@/lib/tooth-fdi";
 import { StaffCombobox, StaffSelect } from "@/pages/patients/staff-combobox";
 
@@ -407,18 +401,6 @@ export function ImplantRecordsVisitDialog({
     PendingToothDelete[]
   >([]);
   const [saving, setSaving] = React.useState(false);
-  const emrTemplate = DEFAULT_IMPLANT_EMR_TEMPLATE;
-
-  const previewTeeth = isEdit ? editTeeth : teeth;
-  const previewPhase2 = isEdit ? editForm.remark : remark;
-  const emrPreview = React.useMemo(() => {
-    const entries = buildImplantTreatmentEntries(previewTeeth, emrTemplate);
-    return {
-      treatment: entries[0]?.text ?? "",
-      advice: buildImplantAdvice(emrTemplate, previewPhase2),
-      remark: formatImplantPhase2Remark(previewPhase2),
-    };
-  }, [previewTeeth, emrTemplate, previewPhase2]);
 
   const resetForm = React.useCallback(() => {
     setVisitDate(dayjs().format("YYYY-MM-DD"));
@@ -668,7 +650,6 @@ export function ImplantRecordsVisitDialog({
         remark: phase2 || null,
         staff: staff.trim() || null,
         followUp: null,
-        emrTemplate,
         teeth: payloadTeeth.map((tooth) => ({
           toothNo: tooth.toothNo.trim() || undefined,
           implantBrand: tooth.implantBrand.trim() || undefined,
@@ -716,7 +697,7 @@ export function ImplantRecordsVisitDialog({
         baseRow.visitId,
       ]);
       for (const visitId of visitIds) {
-        // 先同步就诊级字段，避免只增删牙位时医生/人员未写入种植就诊与病历
+        // 先同步就诊级字段，避免只增删牙位时医生/人员未写入种植就诊
         await api("PUT", `/implant/visits/${visitId}`, {
           patientId: baseRow.patientId,
           patientName: editForm.patientName,
@@ -725,7 +706,6 @@ export function ImplantRecordsVisitDialog({
           doctor: editForm.doctor || null,
           remark: editForm.remark || null,
           staff: editForm.staff || null,
-          emrTemplate,
         });
         for (const tooth of preparedTeeth) {
           if (tooth.toothId != null || tooth.visitId !== visitId) continue;
@@ -736,14 +716,13 @@ export function ImplantRecordsVisitDialog({
             implantModel: tooth.implantModel.trim() || undefined,
             abutment: tooth.abutment.trim() || undefined,
             graft: tooth.graft.trim() || undefined,
-            emrTemplate,
           });
         }
         for (const item of pendingDeletes) {
           if (item.visitId === visitId)
             await api(
               "DELETE",
-              `/implant/visits/${visitId}?toothId=${encodeURIComponent(String(item.toothId))}&emrTemplate=${encodeURIComponent(emrTemplate)}`,
+              `/implant/visits/${visitId}?toothId=${encodeURIComponent(String(item.toothId))}`,
             );
         }
         for (const tooth of preparedTeeth) {
@@ -763,7 +742,6 @@ export function ImplantRecordsVisitDialog({
             implantModel: tooth.implantModel.trim() || null,
             abutment: tooth.abutment.trim() || null,
             graft: tooth.graft.trim() || null,
-            emrTemplate,
           });
         }
       }
@@ -1106,32 +1084,6 @@ export function ImplantRecordsVisitDialog({
                 addAriaLabels
               />
             )}
-            {emrPreview.treatment ? (
-              <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                <div>
-                  <span className="font-medium text-foreground">处置预览</span>
-                  <pre className="mt-1 font-sans whitespace-pre-wrap">
-                    {emrPreview.treatment}
-                  </pre>
-                </div>
-                {emrPreview.advice ? (
-                  <div className="mt-2">
-                    <span className="font-medium text-foreground">
-                      医嘱预览
-                    </span>
-                    <p className="mt-1">{emrPreview.advice}</p>
-                  </div>
-                ) : null}
-                {emrPreview.remark ? (
-                  <div className="mt-2">
-                    <span className="font-medium text-foreground">
-                      备注预览
-                    </span>
-                    <p className="mt-1">{emrPreview.remark}</p>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
             <DialogActions
               saving={saving}
               onAdd={() =>
