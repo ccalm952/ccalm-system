@@ -1485,7 +1485,7 @@ export function AppointmentBoardPage() {
                         >
                           开始接诊
                         </Button>
-                      ) : (
+                      ) : can(me, "record.edit") ? (
                         <Button
                           type="button"
                           variant="secondary"
@@ -1498,7 +1498,7 @@ export function AppointmentBoardPage() {
                         >
                           写病历
                         </Button>
-                      )}
+                      ) : null}
                       <Button
                         type="button"
                         variant="secondary"

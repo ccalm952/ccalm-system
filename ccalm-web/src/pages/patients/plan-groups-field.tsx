@@ -1,5 +1,6 @@
 import * as React from "react";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 
 import { ToothPositionField } from "@/components/tooth-chart/tooth-chart";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ import {
   type PlanItem,
   type PlanLine,
   planGroupLabel,
+  trimPlanLinesToGroup,
+  unionPlanLineTeeth,
 } from "@/lib/medical-records/record-types";
 import { parseTeethStrict } from "@/lib/tooth-fdi";
 
@@ -44,41 +47,47 @@ export const PlanGroupsField = React.forwardRef<
   );
   // 治疗计划只允许一个牙位组
   const group = value[0] ?? emptyGroup();
+  /** 整组牙位为空时由明细牙位自动补齐，手动改整组牙位后停止 */
+  const [autoGroupTeeth, setAutoGroupTeeth] = React.useState(false);
   const allowedFdis = parseTeethStrict(group.teeth) ?? [];
+  const followLineTeeth = autoGroupTeeth || !allowedFdis.length;
 
   function setGroup(next: PlanItem) {
     onValueChange([withLabel(next)]);
   }
 
-  function updateGroup(patch: Partial<PlanItem>) {
-    const next = { ...group, ...patch };
-    if (patch.teeth != null) {
-      const allowed = new Set(parseTeethStrict(patch.teeth) ?? []);
-      next.lines = next.lines.map((line) => {
-        const parts = (parseTeethStrict(line.teeth) ?? []).filter((n) =>
-          allowed.has(n),
-        );
-        return {
-          ...line,
-          teeth: parts.length
-            ? parts
-                .slice()
-                .sort((a, b) => a - b)
-                .join(",")
+  function updateGroupTeeth(teeth: string) {
+    setAutoGroupTeeth(false);
+    const { lines, trimmed } = trimPlanLinesToGroup(group.lines, teeth);
+    if (trimmed.length) {
+      const emptied = trimmed.filter((line) => !line.teeth);
+      const reduced = trimmed.filter((line) => line.teeth);
+      toast.warning(
+        [
+          reduced.length
+            ? `${reduced.map((line) => line.name).join("、")} 已去掉不在整组内的牙位`
             : "",
-        };
-      });
+          emptied.length
+            ? `${emptied.map((line) => line.name).join("、")} 的牙位已清空，现按整组牙位计算`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("；"),
+      );
     }
-    setGroup(next);
+    setGroup({ ...group, teeth, lines });
   }
 
   function updateLine(lineIndex: number, patch: Partial<PlanLine>) {
-    setGroup({
-      ...group,
-      lines: group.lines.map((line, j) =>
-        j === lineIndex ? { ...line, ...patch } : line,
-      ),
-    });
+    const lines = group.lines.map((line, j) =>
+      j === lineIndex ? { ...line, ...patch } : line,
+    );
+    if (patch.teeth != null && followLineTeeth) {
+      setAutoGroupTeeth(true);
+      setGroup({ ...group, teeth: unionPlanLineTeeth(lines), lines });
+      return;
+    }
+    setGroup({ ...group, lines });
   }
 
   function addFeeToActive(fee: FeeItem) {
@@ -135,9 +144,11 @@ export const PlanGroupsField = React.forwardRef<
   );
 
   function removeLine(lineIndex: number) {
+    const lines = group.lines.filter((_, j) => j !== lineIndex);
     setGroup({
       ...group,
-      lines: group.lines.filter((_, j) => j !== lineIndex),
+      teeth: autoGroupTeeth ? unionPlanLineTeeth(lines) : group.teeth,
+      lines,
     });
     setActiveLineIndex((prev) => {
       if (prev == null) return null;
@@ -149,6 +160,7 @@ export const PlanGroupsField = React.forwardRef<
 
   function clearGroup() {
     setGroup(emptyGroup());
+    setAutoGroupTeeth(false);
     setActiveLineIndex(null);
   }
 
@@ -159,7 +171,7 @@ export const PlanGroupsField = React.forwardRef<
           large
           className="h-full min-h-10 w-full"
           value={group.teeth}
-          onValueChange={(teeth) => updateGroup({ teeth })}
+          onValueChange={updateGroupTeeth}
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -189,7 +201,7 @@ export const PlanGroupsField = React.forwardRef<
                           className="h-10 min-h-10 w-full justify-center py-0"
                           value={line.teeth}
                           allowedFdis={
-                            allowedFdis.length ? allowedFdis : undefined
+                            followLineTeeth ? undefined : allowedFdis
                           }
                           onValueChange={(teeth) =>
                             updateLine(lineIndex, { teeth })

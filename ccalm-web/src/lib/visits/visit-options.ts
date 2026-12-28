@@ -1,4 +1,6 @@
 export type VisitKind = "first" | "return";
+
+export const ORTHO_VISIT_REMARK = "正畸就诊";
 /**
  * 就诊/预约状态（与后端 VISIT_STATUSES 一致，只有 4 个）：
  * booked 预约 | completed 治疗完成 | missed 已失约 | cancelled 已取消

@@ -1,9 +1,20 @@
 import * as React from "react";
 import dayjs from "dayjs";
 import { ChevronLeft } from "lucide-react";
+import { useBlocker } from "react-router-dom";
 import { toast } from "sonner";
 
 import { DatePickerField } from "@/components/date-picker-field";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +33,7 @@ import { cn } from "cn";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
 import type { FeeCategory } from "@/lib/fee-catalog/types";
+import type { LabCase } from "@/lib/lab-cases/types";
 import type { PatientImage } from "@/lib/patient-images/categories";
 import {
   cleanPlanItems,
@@ -31,10 +43,14 @@ import {
   hasTreatment,
   isTreatmentRequired,
   isReturnRecordType,
+  isTeethSubsetOfGroup,
   isEntryField,
   MEDICAL_RECORD_FIELDS,
   MEDICAL_RECORD_TYPE_OPTIONS,
   medicalRecordFieldLabel,
+  medicalRecordTypeLabel,
+  openCourseForRecords,
+  returnPlanForCourse,
   type MedicalRecordEntryField,
   type MedicalRecordTextField,
   type MedicalRecordType,
@@ -46,7 +62,11 @@ import {
 import { formatStaffNames } from "@/lib/staff-names";
 import { useAuth } from "@/lib/use-auth";
 import { pickPendingVisitId } from "@/lib/visits/pending-visit";
-import { visitKindLabel, visitTimeRange } from "@/lib/visits/visit-options";
+import {
+  ORTHO_VISIT_REMARK,
+  visitKindLabel,
+  visitTimeRange,
+} from "@/lib/visits/visit-options";
 import { FeeCatalogPanel } from "./fee-catalog-panel";
 import { MedicalRecordRelatedImagesField } from "./medical-record-related-images";
 import type { MedicalRecord, PatientVisit } from "./patient-detail-types";
@@ -57,8 +77,9 @@ import {
 } from "./plan-groups-field";
 import { PlanQuoteView } from "./plan-quote";
 import { RootCanalField } from "./root-canal-field";
-import { StaffSelect } from "./staff-combobox";
+import { StaffCombobox, StaffSelect } from "./staff-combobox";
 import { ToothEntriesField, ToothEntriesView } from "./tooth-entries-field";
+import { TreatmentLabField } from "./treatment-lab-field";
 
 type FormState = Record<MedicalRecordTextField, string> &
   Record<
@@ -68,6 +89,7 @@ type FormState = Record<MedicalRecordTextField, string> &
     treatment: TreatmentEntry[];
     treatmentPlan: PlanItem[];
     type: MedicalRecordType;
+    courseId: string;
     visitLink: string;
     visitDate: string;
     visitTime: string;
@@ -90,6 +112,12 @@ export type ReturnPlan = {
 };
 
 const NEW_VISIT = "new";
+const NEW_COURSE = "new";
+
+function initialPlanItemIds(plan: ReturnPlan | null): number[] {
+  const id = plan?.startItemId ?? plan?.items[0]?.id;
+  return id != null ? [id] : [];
+}
 
 /** 新病历默认挂到当天还没写病历的就诊（正畸名单点过「就诊」或已挂号），没有才新建 */
 function defaultVisitLink(
@@ -114,13 +142,32 @@ function toForm(
   visits: PatientVisit[],
   defaultDoctor: string,
   initialVisitId: number | null,
+  courses: MedicalRecord[] | undefined,
 ): FormState {
+  const visitLink = defaultVisitLink(record, visits, initialVisitId);
+  const visit = visits.find((v) => String(v.id) === visitLink);
+  const ortho = visit?.remark === ORTHO_VISIT_REMARK;
+  const course = courses ? openCourseForRecords(courses, ortho) : null;
+  if (course) plan = returnPlanForCourse(course);
+  const firstType = courses && ortho ? "orthoFirst" : "first";
   return {
-    type: record?.type ?? (plan ? plan.returnType : "first"),
-    visitLink: defaultVisitLink(record, visits, initialVisitId),
-    visitDate: record?.visitDate ?? dayjs().format("YYYY-MM-DD"),
-    visitTime: record?.visitTime ?? dayjs().format("HH:mm"),
-    doctor: record?.doctor || plan?.doctor || defaultDoctor,
+    type: record
+      ? plan && isReturnRecordType(record.type)
+        ? plan.returnType
+        : record.type
+      : plan
+        ? plan.returnType
+        : firstType,
+    courseId: course ? String(course.id) : NEW_COURSE,
+    visitLink,
+    visitDate:
+      visit?.visitDate ?? record?.visitDate ?? dayjs().format("YYYY-MM-DD"),
+    visitTime: visit
+      ? (visit.startTime ?? "")
+      : (record?.visitTime ?? dayjs().format("HH:mm")),
+    doctor: record
+      ? record.doctor || plan?.doctor || defaultDoctor
+      : visit?.doctor || plan?.doctor || defaultDoctor,
     nurse: record?.nurse ?? "",
     chiefComplaint: record?.chiefComplaint ?? "",
     presentIllness: record?.presentIllness ?? "",
@@ -140,13 +187,7 @@ function toForm(
     treatment: (record?.treatment ?? []).map((e) => ({ ...e })),
     advice: record?.advice ?? "",
     remark: record?.remark ?? "",
-    planItemIds: record
-      ? [...record.planItemIds]
-      : plan?.startItemId != null
-        ? [plan.startItemId]
-        : plan?.items[0]?.id != null
-          ? [plan.items[0].id]
-          : [],
+    planItemIds: record ? [...record.planItemIds] : initialPlanItemIds(plan),
     completedPlanLines: record
       ? record.completedPlanLineIds.map((planLineId) => ({ planLineId }))
       : [],
@@ -157,9 +198,10 @@ function toForm(
 export function MedicalRecordEditor({
   patientId,
   record,
-  plan,
+  plan: fixedPlan,
   visits,
   initialVisitId = null,
+  courses,
   onCancel,
   onSaved,
 }: {
@@ -169,16 +211,97 @@ export function MedicalRecordEditor({
   visits: PatientVisit[];
   /** 新建病历时默认挂到的就诊（工作台「待写病历」入口） */
   initialVisitId?: number | null;
+  courses?: MedicalRecord[];
   onCancel: () => void;
   onSaved: () => void | Promise<void>;
 }) {
   const { me } = useAuth();
-  const [form, setForm] = React.useState<FormState>(() =>
-    toForm(record, plan, visits, me?.displayName ?? "", initialVisitId),
+  const [initialForm] = React.useState<FormState>(() =>
+    toForm(
+      record,
+      fixedPlan,
+      visits,
+      me?.displayName ?? "",
+      initialVisitId,
+      courses,
+    ),
   );
+  const [form, setForm] = React.useState(initialForm);
   const [saving, setSaving] = React.useState(false);
+  const [leaving, setLeaving] = React.useState(false);
   const [feeCategories, setFeeCategories] = React.useState<FeeCategory[]>([]);
+  const [labCases, setLabCases] = React.useState<LabCase[]>([]);
   const planGroupsRef = React.useRef<PlanGroupsFieldHandle>(null);
+
+  const course = courses?.find((c) => String(c.id) === form.courseId);
+  const plan = courses
+    ? course
+      ? returnPlanForCourse(course)
+      : null
+    : fixedPlan;
+  const courseItems = [
+    { value: NEW_COURSE, label: "新初诊" },
+    ...(courses ?? []).map((c) => {
+      const group = c.treatmentPlan[0];
+      return {
+        value: String(c.id),
+        label: [
+          c.visitDate,
+          medicalRecordTypeLabel(c.type),
+          group?.teeth,
+          group?.lines.map((line) => line.name).join("、"),
+        ]
+          .filter(Boolean)
+          .join(" "),
+      };
+    }),
+  ];
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        new URLSearchParams(nextLocation.search).get("tab") !== "records"),
+  );
+
+  React.useEffect(() => {
+    if (!dirty) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function cancel() {
+    if (dirty) setLeaving(true);
+    else onCancel();
+  }
+
+  function stay() {
+    setLeaving(false);
+    if (blocker.state === "blocked") blocker.reset();
+  }
+
+  function leave() {
+    if (blocker.state === "blocked") blocker.proceed();
+    else onCancel();
+  }
+
+  React.useEffect(() => {
+    api<LabCase[]>("GET", `/lab-cases?patientId=${patientId}`)
+      .then(setLabCases)
+      .catch((e: unknown) => toast.error(errorMessage(e)));
+  }, [patientId]);
+
+  const seatableCases = labCases.filter(
+    (c) =>
+      c.status === "pending_seat" ||
+      (c.status === "seated" &&
+        record != null &&
+        c.seatedRecordId === record.id),
+  );
 
   const lockedReturnType =
     plan?.returnType ??
@@ -198,21 +321,10 @@ export function MedicalRecordEditor({
       .catch((e: unknown) => toast.error(errorMessage(e)));
   }, [showFeeCatalog]);
 
-  /** 关联了已有就诊时，日期时间以该就诊为准 */
+  /** 编辑原就诊上的病历可改日期时间并同步就诊；挂到其他已有就诊时以该就诊为准 */
   const linkedVisit = visits.find((v) => String(v.id) === form.visitLink);
-  const visitLocked = linkedVisit != null;
-
-  React.useEffect(() => {
-    const visit = visits.find((v) => String(v.id) === form.visitLink);
-    if (!visit) return;
-    setForm((f) => {
-      const visitTime = visit.startTime ?? "";
-      if (f.visitDate === visit.visitDate && f.visitTime === visitTime) {
-        return f;
-      }
-      return { ...f, visitDate: visit.visitDate, visitTime };
-    });
-  }, [form.visitLink, visits]);
+  const ownVisit = linkedVisit != null && linkedVisit.id === record?.visitId;
+  const visitLocked = linkedVisit != null && !ownVisit;
 
   const visitItems = [
     { value: NEW_VISIT, label: "新建就诊（按上面的日期时间）" },
@@ -238,6 +350,22 @@ export function MedicalRecordEditor({
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function switchCourse(courseId: string) {
+    const next = courses?.find((c) => String(c.id) === courseId);
+    const nextPlan = next ? returnPlanForCourse(next) : null;
+    const firstType =
+      linkedVisit?.remark === ORTHO_VISIT_REMARK ? "orthoFirst" : "first";
+    setForm((f) => ({
+      ...f,
+      courseId,
+      type: nextPlan ? nextPlan.returnType : firstType,
+      planItemIds: initialPlanItemIds(nextPlan),
+      completedPlanLines: [],
+      doctor:
+        linkedVisit?.doctor || nextPlan?.doctor || me?.displayName || f.doctor,
+    }));
   }
 
   function isCompletedHere(line: { id?: number; clientKey?: string }) {
@@ -311,16 +439,37 @@ export function MedicalRecordEditor({
       toast.error("请填写处置");
       return;
     }
-    const labImpressions = form.treatment
-      .filter((e) => e.labImpress)
-      .map((e) => ({
-        teeth: e.teeth.trim(),
-      }));
-    const labSeatings = form.treatment
-      .filter((e) => e.labSeated)
-      .map((e) => ({
-        teeth: e.teeth.trim() || undefined,
-      }));
+    const planGroup = showFeeCatalog ? form.treatmentPlan[0] : undefined;
+    const outsideLine = planGroup
+      ? planLinesKeptOnSave(planGroup).find(
+          (line) =>
+            !isTeethSubsetOfGroup(line.teeth.trim(), planGroup.teeth.trim()),
+        )
+      : undefined;
+    if (outsideLine) {
+      toast.error(`治疗计划「${outsideLine.name}」的牙位不在整组牙位内`);
+      return;
+    }
+    if (
+      showFeeCatalog &&
+      cleanPlanItems(form.treatmentPlan).some((group) => !group.lines.length)
+    ) {
+      toast.error("请选择治疗计划项目");
+      return;
+    }
+    if (
+      form.treatment.some(
+        (e) =>
+          (e.labImpress || e.labSeated) && !e.teeth.trim() && !e.text.trim(),
+      )
+    ) {
+      toast.error("请填写取模或戴入所在的处置");
+      return;
+    }
+    if (treatment.some((e) => e.labSeated && e.labSeatId == null)) {
+      toast.error("请选择要戴入的加工件");
+      return;
+    }
     setSaving(true);
     try {
       const cleanPlan = cleanPlanItems(form.treatmentPlan);
@@ -361,8 +510,8 @@ export function MedicalRecordEditor({
         type: form.type,
         visitId: form.visitLink === NEW_VISIT ? null : Number(form.visitLink),
         createVisit: form.visitLink === NEW_VISIT,
-        visitDate: linkedVisit?.visitDate ?? form.visitDate,
-        visitTime: linkedVisit?.startTime ?? form.visitTime,
+        visitDate: visitLocked ? linkedVisit.visitDate : form.visitDate,
+        visitTime: visitLocked ? linkedVisit.startTime : form.visitTime,
         doctor: form.doctor.trim(),
         nurse: formatStaffNames(form.nurse),
         chiefComplaint: form.chiefComplaint.trim(),
@@ -379,12 +528,13 @@ export function MedicalRecordEditor({
           ? form.planItemIds
           : undefined,
         completedPlanLines,
-        labImpressions: labImpressions.length ? labImpressions : undefined,
-        labSeatings: labSeatings.length ? labSeatings : undefined,
         imageIds: form.images.map((image) => image.id),
       };
       if (record) {
-        await api("PUT", `/medical-records/${record.id}`, body);
+        await api("PUT", `/medical-records/${record.id}`, {
+          ...body,
+          updatedAt: record.updatedAt,
+        });
       } else {
         await api("POST", "/medical-records", body);
       }
@@ -419,14 +569,14 @@ export function MedicalRecordEditor({
                 type="button"
                 variant="outline"
                 size="icon"
-                onClick={onCancel}
+                onClick={cancel}
               >
                 <ChevronLeft />
               </Button>
               <CardTitle>{record ? "编辑病历" : "新建病历"}</CardTitle>
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="secondary" onClick={onCancel}>
+              <Button type="button" variant="secondary" onClick={cancel}>
                 取消
               </Button>
               <Button
@@ -439,6 +589,28 @@ export function MedicalRecordEditor({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {courses?.length ? (
+              <Select
+                items={courseItems}
+                value={form.courseId}
+                onValueChange={(v: string | null) => {
+                  if (v && v !== form.courseId) switchCourse(v);
+                }}
+              >
+                <SelectTrigger className="max-w-md">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {courseItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            ) : null}
             {typeOptions.map((opt) => (
               <Button
                 key={opt.value}
@@ -467,7 +639,8 @@ export function MedicalRecordEditor({
               </Field>
               <Field>
                 <FieldLabel>配台</FieldLabel>
-                <StaffSelect
+                <StaffCombobox
+                  multiple
                   pool="assistants"
                   value={form.nurse}
                   onValueChange={(v) => set("nurse", v)}
@@ -506,7 +679,11 @@ export function MedicalRecordEditor({
                     setForm((f) => ({
                       ...f,
                       visitLink: v,
-                      doctor: f.doctor || visit?.doctor || "",
+                      visitDate: visit?.visitDate ?? f.visitDate,
+                      visitTime: visit ? (visit.startTime ?? "") : f.visitTime,
+                      doctor: record
+                        ? f.doctor || visit?.doctor || ""
+                        : visit?.doctor || f.doctor,
                     }));
                   }}
                 >
@@ -526,6 +703,10 @@ export function MedicalRecordEditor({
                 {visitLocked ? (
                   <FieldDescription>
                     已关联就诊，日期时间以该就诊为准
+                  </FieldDescription>
+                ) : ownVisit ? (
+                  <FieldDescription>
+                    修改日期时间会同步到该就诊
                   </FieldDescription>
                 ) : null}
               </Field>
@@ -577,33 +758,26 @@ export function MedicalRecordEditor({
                         value={form.treatment}
                         onValueChange={(v) => set("treatment", v)}
                         phraseField={field}
-                        renderDetail={(entry, update) => (
+                        renderDetail={(entry, update, index) => (
                           <>
                             <RootCanalField
                               teeth={entry.teeth}
                               text={entry.text}
                               onChange={(next) => update({ text: next })}
                             />
-                            <div className="flex flex-wrap items-center gap-4 text-sm">
-                              <label className="flex items-center gap-2">
-                                <Checkbox
-                                  checked={entry.labImpress ?? false}
-                                  onCheckedChange={(checked) =>
-                                    update({ labImpress: checked === true })
-                                  }
-                                />
-                                本次取模
-                              </label>
-                              <label className="flex items-center gap-2">
-                                <Checkbox
-                                  checked={entry.labSeated ?? false}
-                                  onCheckedChange={(checked) =>
-                                    update({ labSeated: checked === true })
-                                  }
-                                />
-                                已戴入
-                              </label>
-                            </div>
+                            <TreatmentLabField
+                              entry={entry}
+                              seatCases={seatableCases.filter(
+                                (c) =>
+                                  !form.treatment.some(
+                                    (other, i) =>
+                                      i !== index &&
+                                      other.labSeated &&
+                                      other.labSeatId === c.id,
+                                  ),
+                              )}
+                              onChange={update}
+                            />
                           </>
                         )}
                       />
@@ -630,6 +804,25 @@ export function MedicalRecordEditor({
           </CardContent>
         </ScrollArea>
       </Card>
+      <AlertDialog
+        open={leaving || blocker.state === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) stay();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>放弃修改</AlertDialogTitle>
+            <AlertDialogDescription>
+              病历还没有保存，确定离开吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>继续编辑</AlertDialogCancel>
+            <AlertDialogAction onClick={leave}>离开</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

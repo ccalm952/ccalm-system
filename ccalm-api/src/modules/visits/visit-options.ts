@@ -24,6 +24,9 @@ export function visitKindForRecordType(type: string): VisitKind {
   return type === "first" || type === "orthoFirst" ? "first" : "return";
 }
 
+/** 写病历时自动建的就诊备注 */
+export const RECORD_VISIT_REMARK = "由病历创建";
+
 /** 正畸名单点「就诊」建的就诊备注；工作台据此把这次就诊归为正畸 */
 export const ORTHO_VISIT_REMARK = "正畸就诊";
 

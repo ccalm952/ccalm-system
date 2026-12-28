@@ -164,19 +164,11 @@ export function StaffCombobox({
               placeholder={selected.length ? undefined : placeholder}
             />
           </ComboboxChips>
-          <ComboboxContent
-            anchor={chipsAnchor}
-            align="center"
-            className="w-[calc(var(--anchor-width)+6px)] min-w-[calc(var(--anchor-width)+6px)] data-[chips=true]:min-w-[calc(var(--anchor-width)+6px)]"
-          >
+          <ComboboxContent anchor={chipsAnchor}>
             <ComboboxEmpty>暂无匹配</ComboboxEmpty>
-            <ComboboxList className="p-[3px]">
+            <ComboboxList>
               {(item: string) => (
-                <ComboboxItem
-                  key={item}
-                  value={item}
-                  className="rounded-[15px]"
-                >
+                <ComboboxItem key={item} value={item}>
                   {item}
                 </ComboboxItem>
               )}

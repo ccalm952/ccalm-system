@@ -21,6 +21,8 @@ import {
 import { ROUTES } from "@/config/routes";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
+import { can } from "@/lib/permissions";
+import { useAuth } from "@/lib/use-auth";
 import { followUpTypeLabel, type FollowUpType } from "@/lib/follow-ups/options";
 import type { FollowUp as FollowUpTask } from "@/lib/follow-ups/types";
 import {
@@ -39,6 +41,10 @@ import {
   type VisitKind,
   type VisitStatus,
 } from "@/lib/visits/visit-options";
+import {
+  medicalRecordTypeLabel,
+  type MedicalRecordType,
+} from "@/lib/medical-records/record-types";
 
 type TodayVisit = {
   key: string;
@@ -118,6 +124,7 @@ type PendingCourse = {
   name: string;
   phone: string;
   chartNo: string;
+  type: MedicalRecordType;
   firstVisitDate: string;
   doneCount: number;
   totalCount: number;
@@ -228,6 +235,8 @@ function PatientLink({
 }
 
 export function WorkbenchPage() {
+  const { me } = useAuth();
+  const canEditRecord = can(me, "record.edit");
   const [data, setData] = React.useState<Overview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [tab, setTab] = React.useState<ListTab>("today");
@@ -563,17 +572,19 @@ export function WorkbenchPage() {
                           <TableCell>{visitKindLabel(v.kind)}</TableCell>
                           <TableCell>{v.doctor}</TableCell>
                           <TableCell>
-                            <Button
-                              variant="secondary"
-                              nativeButton={false}
-                              render={
-                                <Link
-                                  to={`${ROUTES.patients.detail(v.patientId)}?tab=records&visit=${v.id}`}
-                                />
-                              }
-                            >
-                              写病历
-                            </Button>
+                            {canEditRecord ? (
+                              <Button
+                                variant="secondary"
+                                nativeButton={false}
+                                render={
+                                  <Link
+                                    to={`${ROUTES.patients.detail(v.patientId)}?tab=records&visit=${v.id}`}
+                                  />
+                                }
+                              >
+                                写病历
+                              </Button>
+                            ) : null}
                           </TableCell>
                         </TableRow>
                       ))
@@ -641,6 +652,7 @@ export function WorkbenchPage() {
                       <TableHead>姓名</TableHead>
                       <TableHead>手机</TableHead>
                       <TableHead>病历号</TableHead>
+                      <TableHead>类型</TableHead>
                       <TableHead>初诊日期</TableHead>
                       <TableHead>进度</TableHead>
                       <TableHead>牙位</TableHead>
@@ -654,7 +666,7 @@ export function WorkbenchPage() {
                     {pendingCourses.length === 0 ? (
                       <TableRow>
                         <TableCell
-                          colSpan={10}
+                          colSpan={11}
                           className="text-muted-foreground"
                         >
                           暂无待完成治疗
@@ -677,6 +689,9 @@ export function WorkbenchPage() {
                                 <TableCell rowSpan={span}>{c.phone}</TableCell>
                                 <TableCell rowSpan={span}>
                                   {c.chartNo}
+                                </TableCell>
+                                <TableCell rowSpan={span}>
+                                  {medicalRecordTypeLabel(c.type)}
                                 </TableCell>
                                 <TableCell rowSpan={span}>
                                   {c.firstVisitDate}
@@ -714,7 +729,6 @@ export function WorkbenchPage() {
                       <TableHead>姓名</TableHead>
                       <TableHead>手机</TableHead>
                       <TableHead>病历号</TableHead>
-                      <TableHead>类型</TableHead>
                       <TableHead>牙位</TableHead>
                       <TableHead>取模日期</TableHead>
                       <TableHead>送工时间</TableHead>
@@ -728,7 +742,7 @@ export function WorkbenchPage() {
                     {visibleLabCases.length === 0 ? (
                       <TableRow>
                         <TableCell
-                          colSpan={11}
+                          colSpan={10}
                           className="text-muted-foreground"
                         >
                           暂无加工件待办
@@ -742,7 +756,6 @@ export function WorkbenchPage() {
                           </TableCell>
                           <TableCell>{c.phone}</TableCell>
                           <TableCell>{c.chartNo}</TableCell>
-                          <TableCell>{c.kindLabel}</TableCell>
                           <TableCell className="overflow-hidden p-0">
                             <TeethCell teeth={c.teeth} />
                           </TableCell>

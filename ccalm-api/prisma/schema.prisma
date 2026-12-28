@@ -401,6 +401,8 @@ model MedicalRecord {
   /// 以该病历勾选已戴入的加工件
   seatedLabCases      LabCase[]            @relation("LabCaseSeatedRecord")
   images              MedicalRecordImage[]
+  /// 以该初诊病历为归属的疗程收费单
+  courseChargeOrders  ChargeOrder[]        @relation("CourseChargeRecord")
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
 
@@ -480,8 +482,11 @@ model ChargeOrder {
   patient    Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
   visitId    Int?
   visit      PatientVisit?   @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  /// 是否按初诊治疗计划生成的疗程收费单；归属仍只看 visitId
+  /// 是否按初诊治疗计划生成的疗程收费单
   isCourse   Boolean         @default(false)
+  /// 疗程收费单所属的初诊病历；visitId、chargeDate 跟随该病历
+  recordId   Int?
+  record     MedicalRecord?  @relation("CourseChargeRecord", fields: [recordId], references: [id], onDelete: SetNull)
   chargeDate String
   /// normal 正常 | void 作废
   status     String          @default("normal")
@@ -494,6 +499,7 @@ model ChargeOrder {
 
   @@index([patientId, chargeDate])
   @@index([visitId])
+  @@index([recordId])
 }
 
 model FeeCategory {
@@ -758,10 +764,8 @@ model LabCase {
   impressVisitId     Int?
   seatedRecordId     Int?
   seatedRecord       MedicalRecord? @relation("LabCaseSeatedRecord", fields: [seatedRecordId], references: [id], onDelete: SetNull)
-  /// FDI 牙位串；活动义齿可空
+  /// FDI 牙位串；可空
   teeth              String         @default("")
-  /// fixed 固定修复 | removable 活动义齿 | implant_crown 种植冠
-  kind               String         @default("fixed")
   /// pending_send 待送工 | in_lab 制作中 | pending_try_abutment 待试基台 | pending_try_coping 待试内冠 | pending_seat 待戴入 | seated 已戴入 | cancelled 已取消
   status             String         @default("pending_send")
   /// 取模日期 YYYY-MM-DD

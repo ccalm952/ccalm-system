@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { SaveVisitDto } from "./dto/save-visit.dto";
@@ -129,24 +133,21 @@ export class VisitsService {
     });
     if (!existing) throw new NotFoundException("就诊记录不存在");
     const now = new Date();
-    const visit = await this.prisma.patientVisit.update({
-      where: { id },
-      data: {
-        ...this.toData(dto),
-        completedAt:
-          dto.status === "completed"
-            ? (existing.completedAt ?? now)
-            : dto.status === "booked"
-              ? null
-              : existing.completedAt,
-      },
-    });
-    const appointment = await this.prisma.appointment.findUnique({
-      where: { visitId: id },
-    });
-    if (appointment) {
-      await this.prisma.appointment.update({
-        where: { id: appointment.id },
+    await this.prisma.$transaction(async (tx) => {
+      const visit = await tx.patientVisit.update({
+        where: { id },
+        data: {
+          ...this.toData(dto),
+          completedAt:
+            dto.status === "completed"
+              ? (existing.completedAt ?? now)
+              : dto.status === "booked"
+                ? null
+                : existing.completedAt,
+        },
+      });
+      await tx.appointment.updateMany({
+        where: { visitId: id },
         data: {
           visitDate: visit.visitDate,
           startTime: visit.startTime,
@@ -159,18 +160,60 @@ export class VisitsService {
           completedAt: visit.completedAt,
         },
       });
-    }
+      if (
+        visit.visitDate !== existing.visitDate ||
+        visit.startTime !== existing.startTime
+      ) {
+        await tx.medicalRecord.updateMany({
+          where: { visitId: id },
+          data: { visitDate: visit.visitDate, visitTime: visit.startTime },
+        });
+        await tx.chargeOrder.updateMany({
+          where: { isCourse: true, record: { visitId: id } },
+          data: { chargeDate: visit.visitDate },
+        });
+        await tx.labCase.updateMany({
+          where: {
+            impressRecord: { visitId: id },
+            status: { not: "cancelled" },
+          },
+          data: { impressedAt: visit.visitDate },
+        });
+        await tx.labCase.updateMany({
+          where: { seatedRecord: { visitId: id }, status: "seated" },
+          data: { seatedAt: visit.visitDate },
+        });
+      }
+    });
     return { ok: true };
   }
 
-  /** 关联的病历和收费单保留，只解除关联 */
+  /** 有病历或收费的就诊不能删除 */
   async remove(id: number) {
-    const existing = await this.prisma.patientVisit.findUnique({
-      where: { id },
+    await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.patientVisit.findUnique({
+        where: { id },
+        select: {
+          _count: {
+            select: {
+              medicalRecords: true,
+              chargeOrders: true,
+              chargePayments: true,
+            },
+          },
+        },
+      });
+      if (!existing) throw new NotFoundException("就诊记录不存在");
+      const count = existing._count;
+      if (count.medicalRecords > 0) {
+        throw new BadRequestException("该就诊已有病历，不能删除");
+      }
+      if (count.chargeOrders > 0 || count.chargePayments > 0) {
+        throw new BadRequestException("该就诊已关联收费，不能删除");
+      }
+      await tx.appointment.deleteMany({ where: { visitId: id } });
+      await tx.patientVisit.delete({ where: { id } });
     });
-    if (!existing) throw new NotFoundException("就诊记录不存在");
-    await this.prisma.appointment.deleteMany({ where: { visitId: id } });
-    await this.prisma.patientVisit.delete({ where: { id } });
     return { ok: true };
   }
 }

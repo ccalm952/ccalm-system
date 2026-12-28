@@ -2,10 +2,11 @@ import * as React from "react";
 import { toast } from "sonner";
 import { lazy, Suspense } from "react";
 import {
-  BrowserRouter,
+  createBrowserRouter,
   Navigate,
   Outlet,
   Route,
+  RouterProvider,
   Routes,
 } from "react-router-dom";
 
@@ -219,9 +220,10 @@ function ProtectedRoute() {
   );
 }
 
-function App() {
-  return (
-    <BrowserRouter>
+const router = createBrowserRouter([
+  {
+    path: "*",
+    element: (
       <Routes>
         <Route
           path={ROUTES.auth.login}
@@ -320,8 +322,12 @@ function App() {
           </Route>
         </Route>
       </Routes>
-    </BrowserRouter>
-  );
+    ),
+  },
+]);
+
+function App() {
+  return <RouterProvider router={router} />;
 }
 
 export default App;

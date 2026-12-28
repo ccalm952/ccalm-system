@@ -14,16 +14,16 @@ import { SendLabCaseDto } from "./dto/send-lab-case.dto";
 import {
   daysSinceSent,
   isLabCaseStatus,
-  LAB_CASE_KIND_LABELS,
   LAB_CASE_OPEN_STATUSES,
   LAB_CASE_RETURN_PURPOSE_STATUS,
   LAB_CASE_REWORK_STATUSES,
   LAB_CASE_STATUS_LABELS,
-  type LabCaseKind,
   type LabCaseStatus,
 } from "./lab-case-options";
-import { labCaseTeethMatch } from "./lab-case-teeth";
-import { normalizeTeethFdiString } from "../medical-records/record-rules";
+import {
+  clearLabImpress,
+  normalizeTreatmentEntries,
+} from "../medical-records/record-rules";
 
 const LAB_CASE_INCLUDE = {
   patient: { select: { name: true, phone: true, chartNo: true } },
@@ -47,7 +47,6 @@ export class LabCasesService {
         ? row.patient
         : { name: "", phone: "", chartNo: "" };
     const status = row.status as LabCaseStatus;
-    const kind = row.kind as LabCaseKind;
     return {
       id: row.id,
       patientId: row.patientId,
@@ -56,9 +55,8 @@ export class LabCasesService {
       chartNo: patient.chartNo,
       impressRecordId: row.impressRecordId,
       impressVisitId: row.impressVisitId,
+      seatedRecordId: row.seatedRecordId,
       teeth: row.teeth,
-      kind,
-      kindLabel: LAB_CASE_KIND_LABELS[kind] ?? kind,
       status,
       statusLabel: LAB_CASE_STATUS_LABELS[status] ?? status,
       impressedAt: row.impressedAt,
@@ -116,7 +114,6 @@ export class LabCasesService {
         impressRecordId: dto.impressRecordId ?? null,
         impressVisitId: dto.impressVisitId ?? null,
         teeth: dto.teeth?.trim() ?? "",
-        kind: dto.kind ?? "fixed",
         status: "pending_send",
         impressedAt: dto.impressedAt,
         doctor: dto.doctor?.trim() ?? "",
@@ -125,74 +122,6 @@ export class LabCasesService {
       include: LAB_CASE_INCLUDE,
     });
     return this.mapRow(row);
-  }
-
-  /** 病历保存时建档：同一病历+同牙位重复勾选不重复建 */
-  async createFromImpress(params: {
-    patientId: number;
-    impressRecordId: number;
-    impressVisitId: number | null;
-    teeth: string;
-    kind: LabCaseKind;
-    impressedAt: string;
-    doctor: string;
-    tx?: Prisma.TransactionClient;
-  }) {
-    const db = params.tx ?? this.prisma;
-    const teeth = normalizeTeethFdiString(params.teeth);
-    const existing = await db.labCase.findFirst({
-      where: {
-        impressRecordId: params.impressRecordId,
-        teeth,
-        status: { not: "cancelled" },
-      },
-    });
-    if (existing) return this.mapRow(existing);
-    const row = await db.labCase.create({
-      data: {
-        patientId: params.patientId,
-        impressRecordId: params.impressRecordId,
-        impressVisitId: params.impressVisitId,
-        teeth,
-        kind: params.kind,
-        status: "pending_send",
-        impressedAt: params.impressedAt,
-        doctor: params.doctor.trim(),
-      },
-    });
-    return this.mapRow(row);
-  }
-
-  /**
-   * 病历勾选已戴入：只关牙位匹配的待戴入件（工作台不提供戴入，靠病历闭环作提醒）。
-   * 对不上不兜底；无牙位只匹配无牙位的件。
-   */
-  async seatFromRecord(params: {
-    patientId: number;
-    recordId: number;
-    teeth?: string;
-    seatedAt: string;
-    tx?: Prisma.TransactionClient;
-  }) {
-    const db = params.tx ?? this.prisma;
-    const seatingTeeth = params.teeth?.trim() ?? "";
-    const pending = await db.labCase.findMany({
-      where: { patientId: params.patientId, status: "pending_seat" },
-    });
-    const targets = pending.filter((row) =>
-      labCaseTeethMatch(row.teeth, seatingTeeth),
-    );
-    for (const row of targets) {
-      await db.labCase.update({
-        where: { id: row.id },
-        data: {
-          status: "seated",
-          seatedAt: params.seatedAt,
-          seatedRecordId: params.recordId,
-        },
-      });
-    }
-    return targets.length;
   }
 
   async send(id: number, dto: SendLabCaseDto) {
@@ -264,10 +193,29 @@ export class LabCasesService {
     if (existing.status === "seated" || existing.status === "cancelled") {
       throw new BadRequestException("该加工件已结束，不能取消");
     }
-    const row = await this.prisma.labCase.update({
-      where: { id },
-      data: { status: "cancelled" },
-      include: LAB_CASE_INCLUDE,
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (existing.impressRecordId != null) {
+        const record = await tx.medicalRecord.findUnique({
+          where: { id: existing.impressRecordId },
+          select: { treatment: true },
+        });
+        if (record) {
+          await tx.medicalRecord.update({
+            where: { id: existing.impressRecordId },
+            data: {
+              treatment: clearLabImpress(
+                normalizeTreatmentEntries(record.treatment),
+                id,
+              ),
+            },
+          });
+        }
+      }
+      return tx.labCase.update({
+        where: { id },
+        data: { status: "cancelled" },
+        include: LAB_CASE_INCLUDE,
+      });
     });
     return this.mapRow(row);
   }

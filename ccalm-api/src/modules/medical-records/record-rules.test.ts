@@ -4,6 +4,7 @@ import {
   hasTreatment,
   isReturnRecordType,
   isTreatmentRequired,
+  returnTypeForFirst,
   MEDICAL_RECORD_FIELDS,
   normalizePlanItems,
   normalizeIds,
@@ -11,7 +12,7 @@ import {
   normalizeToothEntries,
   normalizeTreatmentEntries,
   pickRecordContent,
-  restoreTreatmentLabFlags,
+  clearLabImpress,
   planCourseStatus,
   planLineProgress,
   planGroupLabel,
@@ -121,7 +122,7 @@ describe("normalizePlanItems", () => {
     ]);
   });
 
-  it("有单价未填数量时按牙位颗数补齐", () => {
+  it("未填数量时保持为空，按牙位颗数计算", () => {
     expect(
       normalizePlanItems([
         {
@@ -142,10 +143,10 @@ describe("normalizePlanItems", () => {
           ],
         },
       ])[0].lines.map((l) => l.quantity),
-    ).toEqual([3, 1]);
+    ).toEqual([null, null]);
   });
 
-  it("保留合法报价，丢掉负价、组外牙位明细", () => {
+  it("保留合法报价，去掉负价和无效折扣，组外牙位明细交给保存校验", () => {
     expect(
       normalizePlanItems([
         {
@@ -190,6 +191,16 @@ describe("normalizePlanItems", () => {
             unitPrice: 400,
             quantity: 30,
             discountPercent: 66.67,
+            remark: "",
+          },
+          {
+            id: null,
+            feeItemId: 4,
+            name: "拔除",
+            teeth: "18",
+            unitPrice: null,
+            quantity: 1,
+            discountPercent: null,
             remark: "",
           },
           {
@@ -299,35 +310,27 @@ describe("normalizeTreatmentEntries", () => {
   });
 });
 
-describe("restoreTreatmentLabFlags", () => {
-  it("旧病历按取模加工件和当日戴入回显勾选", () => {
+describe("clearLabImpress", () => {
+  it("只去掉对应加工件的取模勾选", () => {
     expect(
-      restoreTreatmentLabFlags(
-        [{ teeth: "36", text: "备牙" }],
-        { id: 9, visitDate: "2026-12-26" },
-        [{ teeth: "36" }],
+      clearLabImpress(
         [
           {
             teeth: "36",
-            seatedAt: "2026-12-26",
-            seatedRecordId: null,
+            text: "备牙",
+            labImpress: true,
+            labImpressId: 3,
+            labSeated: true,
+            labSeatId: 8,
           },
+          { teeth: "36", text: "取模", labImpress: true, labImpressId: 4 },
         ],
+        3,
       ),
     ).toEqual([
-      { teeth: "36", text: "备牙", labImpress: true, labSeated: true },
+      { teeth: "36", text: "备牙", labSeated: true, labSeatId: 8 },
+      { teeth: "36", text: "取模", labImpress: true, labImpressId: 4 },
     ]);
-  });
-
-  it("取消勾选且加工件已撤销后保持未勾选", () => {
-    expect(
-      restoreTreatmentLabFlags(
-        [{ teeth: "36", text: "备牙" }],
-        { id: 9, visitDate: "2026-12-26" },
-        [],
-        [],
-      ),
-    ).toEqual([{ teeth: "36", text: "备牙" }]);
   });
 });
 
@@ -353,6 +356,13 @@ describe("isReturnRecordType", () => {
     expect(isReturnRecordType("orthoReturn")).toBe(true);
     expect(isReturnRecordType("first")).toBe(false);
     expect(isReturnRecordType("orthoFirst")).toBe(false);
+  });
+});
+
+describe("returnTypeForFirst", () => {
+  it("复诊类型跟随所属初诊", () => {
+    expect(returnTypeForFirst("orthoFirst")).toBe("orthoReturn");
+    expect(returnTypeForFirst("first")).toBe("return");
   });
 });
 

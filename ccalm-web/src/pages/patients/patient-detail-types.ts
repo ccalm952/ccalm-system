@@ -101,6 +101,7 @@ export type ChargeOrder = {
   patientId: number;
   visitId: number | null;
   isCourse: boolean;
+  recordId: number | null;
   planDirty: boolean;
   chargeDate: string;
   status: "normal" | "void";

@@ -77,12 +77,16 @@ export function PatientDetailPage() {
     : ROUTES.patients.root;
   const { me } = useAuth();
   const canViewCharge = can(me, "charge.view");
+  const canViewRecord = can(me, "record.view");
   const visibleTabs = TABS.filter(
-    (t) => t.value !== "charges" || canViewCharge,
+    (t) =>
+      (t.value !== "charges" || canViewCharge) &&
+      (t.value !== "records" || canViewRecord),
   );
   const requestedTab = parseTab(searchParams.get("tab"));
-  const tab =
-    requestedTab === "charges" && !canViewCharge ? "info" : requestedTab;
+  const tab = visibleTabs.some((t) => t.value === requestedTab)
+    ? requestedTab
+    : "info";
   const focusRecord = Number(searchParams.get("record"));
   const focusVisit = Number(searchParams.get("visit"));
   const [patient, setPatient] = React.useState<PatientDetail | null>(null);
