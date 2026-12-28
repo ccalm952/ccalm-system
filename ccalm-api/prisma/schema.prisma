@@ -390,6 +390,8 @@ model MedicalRecord {
   treatment           Json                 @default("[]")
   advice              String               @default("")
   remark              String               @default("")
+  /// 种植记录自动生成的病历才有值：上次自动写入的内容（ImplantSnapshot）
+  implantSnapshot     Json?
   /// 初诊病历的治疗计划，每行一个待完成项目
   planItems           TreatmentPlanItem[]  @relation("PlanItems")
   /// 复诊病历关联的治疗计划组
