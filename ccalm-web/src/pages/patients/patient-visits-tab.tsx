@@ -27,6 +27,8 @@ import {
 import { api } from "@/lib/api";
 import { formatChargeAmount } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
+import { can } from "@/lib/permissions";
+import { useAuth } from "@/lib/use-auth";
 import {
   visitKindLabel,
   visitDisplayStatusLabel,
@@ -43,6 +45,8 @@ export function PatientVisitsTab({
   patientId: number;
   onOpenTab: (tab: PatientTab, recordId?: number) => void;
 }) {
+  const { me } = useAuth();
+  const canViewRecord = can(me, "record.view");
   const [visits, setVisits] = React.useState<PatientVisit[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [deleting, setDeleting] = React.useState<PatientVisit | null>(null);
@@ -119,7 +123,7 @@ export function PatientVisitsTab({
                     </StatusText>
                   </TimelineTitle>
                   <div className="flex flex-wrap items-center gap-2">
-                    {v.medicalRecordIds.length ? (
+                    {canViewRecord && v.medicalRecordIds.length ? (
                       <Button
                         type="button"
                         variant="secondary"
@@ -205,7 +209,7 @@ export function PatientVisitsTab({
             <AlertDialogDescription>
               {shownDeleting?.appointmentId != null
                 ? `删除${shownDeleting?.visitDate}的就诊记录会同时删除对应预约，确认吗？`
-                : `确定删除${shownDeleting?.visitDate}的就诊记录吗？关联的病历和收费单会保留。`}
+                : `确定删除${shownDeleting?.visitDate}的就诊记录吗？`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

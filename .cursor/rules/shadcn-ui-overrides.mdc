@@ -39,6 +39,10 @@ npx shadcn@latest diff <组件名>   # 有 diff 再 overwrite
 | `dialog.tsx` | `DialogFooter` | `flex flex-row justify-end gap-2`（非窄屏 `flex-col-reverse`） |
 | `sonner.tsx` | `useTheme` | 从 `@/components/theme-provider` 导入（非 `next-themes`） |
 | `command.tsx` | `CommandInput` | `text-base md:text-sm`（与 Input 一致，避免 iOS 聚焦放大） |
+| `combobox.tsx` | `ComboboxInput` | `w-full`（非 `w-auto`），表单里铺满；外包 `ComboboxPrimitive.InputGroup`，下拉按整颗输入框定位 |
+| `combobox.tsx` | `ComboboxContent` | 默认 `align="center"`；宽/最小宽 `anchor+6px`（非 `w-(--anchor-width)` + `min-w anchor+spacing(7)`） |
+| `combobox.tsx` | `ComboboxList` | `p-[3px]`（非 `p-1`） |
+| `combobox.tsx` | `ComboboxItem` | `rounded-[15px]`（非 `rounded-xl`） |
 
 ## 已删除的 registry 组件
 
@@ -50,7 +54,7 @@ npx shadcn@latest diff <组件名>   # 有 diff 再 overwrite
 
 ## 已废弃定制（base-rhea 同步后勿恢复）
 
-`combobox.tsx` 曾设 `showTrigger = false` 与条件 `InputGroupAddon`，已在 `c3133cd` 改回官方默认。
+`combobox.tsx` 曾设 `showTrigger = false` 与条件 `InputGroupAddon`，已在 `c3133cd` 改回官方默认。下拉外观按种植配台另有定制，见上表。
 `input.tsx` 曾标注 `text-base md:text-sm` 定制，与官方 base-rhea 一致，已改回纯官方文件。
 `dialog.tsx` / `sheet.tsx` 关闭按钮 `bg-secondary`、`command.tsx` 的 `CommandDialog` 默认 `showCloseButton = false` 均与官方 base-rhea 一致，已改回纯官方文件。
 

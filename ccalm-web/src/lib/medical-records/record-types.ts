@@ -1,15 +1,17 @@
 import { roundMoney, sumMoney } from "@/lib/charges/charge-calc";
-import { parseTeethStrict } from "@/lib/tooth-fdi";
+import { formatTeeth, parseTeethStrict } from "@/lib/tooth-fdi";
 
 export type MedicalRecordType =
   "first" | "return" | "orthoFirst" | "orthoReturn";
 
 export type ToothEntry = { teeth: string; text: string };
 
-/** 处置行可记下本次取模、已戴入 */
+/** 处置行可记下本次取模、已戴入，并绑定具体加工件 */
 export type TreatmentEntry = ToothEntry & {
   labImpress?: boolean;
+  labImpressId?: number;
   labSeated?: boolean;
+  labSeatId?: number;
 };
 
 /** 计划组内收费明细；完成与复诊挂接按行 */
@@ -120,31 +122,38 @@ function isFirstRecordType(type: MedicalRecordType): boolean {
   return type === "first" || type === "orthoFirst";
 }
 
-/** 待写病历时：有未完成初诊疗程则写对应复诊，否则写初诊 */
-export function openReturnPlanForRecords(
-  records: readonly {
-    id: number;
-    type: MedicalRecordType;
-    visitDate: string;
-    visitTime: string;
-    doctor: string;
-    treatmentPlan: readonly PlanItem[];
-  }[],
-): {
-  items: PlanItem[];
-  startItemId: number | null;
+type CourseRecord = {
+  id: number;
+  type: MedicalRecordType;
+  visitDate: string;
+  visitTime: string;
   doctor: string;
-  returnType: "return" | "orthoReturn";
-} | null {
-  const course = [...records]
-    .filter((record) => isFirstRecordType(record.type))
+  treatmentPlan: readonly PlanItem[];
+};
+
+/** 未完成的初诊疗程，最近的在前 */
+export function openCourses<T extends CourseRecord>(
+  records: readonly T[],
+): T[] {
+  return records
+    .filter(
+      (record) =>
+        isFirstRecordType(record.type) &&
+        planCourseStatus(record.treatmentPlan) === "pending",
+    )
     .sort((a, b) =>
       `${b.visitDate} ${b.visitTime} ${b.id}`.localeCompare(
         `${a.visitDate} ${a.visitTime} ${a.id}`,
       ),
-    )
-    .find((record) => planCourseStatus(record.treatmentPlan) === "pending");
-  if (!course) return null;
+    );
+}
+
+export function returnPlanForCourse(course: CourseRecord): {
+  items: PlanItem[];
+  startItemId: number | null;
+  doctor: string;
+  returnType: "return" | "orthoReturn";
+} {
   const startItem =
     course.treatmentPlan.find((item) => item.id != null && !item.doneDate) ??
     course.treatmentPlan[0];
@@ -154,6 +163,18 @@ export function openReturnPlanForRecords(
     doctor: course.doctor,
     returnType: returnTypeForFirst(course.type),
   };
+}
+
+/** 待写病历时：普通就诊只找普通初诊，正畸就诊只找正畸初诊 */
+export function openCourseForRecords<T extends CourseRecord>(
+  records: readonly T[],
+  ortho = false,
+): T | null {
+  return (
+    openCourses(records).find((record) =>
+      ortho ? record.type === "orthoFirst" : record.type === "first",
+    ) ?? null
+  );
 }
 
 export const MEDICAL_RECORD_FIELD_LABELS: Record<MedicalRecordField, string> = {
@@ -252,8 +273,14 @@ export function cleanTreatmentEntries(
         teeth: e.teeth.trim(),
         text: e.text.trim(),
       };
-      if (e.labImpress) entry.labImpress = true;
-      if (e.labSeated) entry.labSeated = true;
+      if (e.labImpress) {
+        entry.labImpress = true;
+        if (e.labImpressId != null) entry.labImpressId = e.labImpressId;
+      }
+      if (e.labSeated) {
+        entry.labSeated = true;
+        if (e.labSeatId != null) entry.labSeatId = e.labSeatId;
+      }
       return entry;
     })
     .filter((e) => e.teeth || e.text);
@@ -284,17 +311,36 @@ export function isTeethSubsetOfGroup(
 }
 
 /** 保存后服务端会留下的明细行，顺序与 planLineIndex 一致 */
-export function planLinesKeptOnSave(group: {
-  teeth: string;
-  lines: PlanLine[];
-}): PlanLine[] {
-  const teeth = group.teeth.trim();
+export function planLinesKeptOnSave(group: { lines: PlanLine[] }): PlanLine[] {
   return group.lines.filter((line) => {
     const name = line.name.trim();
     const feeItemId = line.feeItemId ?? null;
-    if (!name && feeItemId == null) return false;
-    return isTeethSubsetOfGroup(line.teeth.trim(), teeth);
+    return Boolean(name) || feeItemId != null;
   });
+}
+
+/** 明细牙位的并集，用于整组牙位为空时自动补齐 */
+export function unionPlanLineTeeth(lines: readonly PlanLine[]): string {
+  return formatTeeth(
+    lines.flatMap((line) => parseTeethStrict(line.teeth) ?? []),
+  );
+}
+
+/** 改整组牙位后，明细牙位只保留仍在组内的部分 */
+export function trimPlanLinesToGroup(
+  lines: readonly PlanLine[],
+  groupTeeth: string,
+): { lines: PlanLine[]; trimmed: PlanLine[] } {
+  const allowed = new Set(parseTeethStrict(groupTeeth) ?? []);
+  const trimmed: PlanLine[] = [];
+  const next = lines.map((line) => {
+    const before = parseTeethStrict(line.teeth) ?? [];
+    const after = before.filter((n) => allowed.has(n));
+    const updated = { ...line, teeth: formatTeeth(after) };
+    if (after.length < before.length) trimmed.push(updated);
+    return updated;
+  });
+  return { lines: next, trimmed };
 }
 
 export function planLineQuantity(line: PlanLine, groupTeeth: string): number {
@@ -384,7 +430,7 @@ export function planGroupLabel(lines: { name: string }[]): string {
     .join("，");
 }
 
-/** 清洗计划组与明细；有单价时补齐数量；丢掉空组；最多保留一组 */
+/** 清洗计划组与明细；数量只保留手填值；丢掉空组；最多保留一组 */
 export function cleanPlanItems(items: PlanItem[]): {
   id?: number;
   teeth: string;
@@ -408,9 +454,7 @@ export function cleanPlanItems(items: PlanItem[]): {
           const feeItemId = line.feeItemId ?? null;
           if (!name && feeItemId == null) return null;
           const lineTeeth = line.teeth.trim();
-          if (!isTeethSubsetOfGroup(lineTeeth, teeth)) return null;
           const unitPrice = line.unitPrice ?? null;
-          const qtyTeeth = lineTeeth || teeth;
           const rawPercent = line.discountPercent;
           const discountPercent =
             unitPrice == null
@@ -427,10 +471,7 @@ export function cleanPlanItems(items: PlanItem[]): {
             name,
             teeth: lineTeeth,
             unitPrice,
-            quantity:
-              unitPrice == null
-                ? null
-                : (line.quantity ?? defaultPlanQuantity(qtyTeeth)),
+            quantity: line.quantity ?? null,
             discountPercent,
             remark: (line.remark ?? "").trim(),
           };

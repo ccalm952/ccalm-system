@@ -45,6 +45,7 @@ function mapOrder(o: OrderWithDetail, planDirty = false) {
     patientId: o.patientId,
     visitId: o.visitId,
     isCourse: o.isCourse,
+    recordId: o.recordId,
     planDirty,
     chargeDate: o.chargeDate,
     status: o.status,
@@ -103,19 +104,21 @@ export class ChargesService {
     orders: OrderWithDetail[],
   ): Promise<Set<number>> {
     const dirtyIds = new Set<number>();
-    const visitIds = [
+    const recordIds = [
       ...new Set(
         orders
-          .filter((o) => o.isCourse && o.status !== "void" && o.visitId != null)
-          .map((o) => o.visitId as number),
+          .filter(
+            (o) => o.isCourse && o.status !== "void" && o.recordId != null,
+          )
+          .map((o) => o.recordId as number),
       ),
     ];
-    if (!visitIds.length) return dirtyIds;
+    if (!recordIds.length) return dirtyIds;
 
     const records = await this.prisma.medicalRecord.findMany({
       where: {
         patientId,
-        visitId: { in: visitIds },
+        id: { in: recordIds },
         type: { in: ["first", "orthoFirst"] },
       },
       include: {
@@ -124,20 +127,18 @@ export class ChargesService {
           include: { lines: { orderBy: { sort: "asc" } } },
         },
       },
-      orderBy: { id: "asc" },
     });
-    const recordByVisit = new Map<number, (typeof records)[number]>();
-    for (const record of records) {
-      if (record.visitId != null && !recordByVisit.has(record.visitId)) {
-        recordByVisit.set(record.visitId, record);
-      }
-    }
+    const recordById = new Map(records.map((record) => [record.id, record]));
 
     for (const order of orders) {
-      if (!order.isCourse || order.status === "void" || order.visitId == null) {
+      if (
+        !order.isCourse ||
+        order.status === "void" ||
+        order.recordId == null
+      ) {
         continue;
       }
-      const record = recordByVisit.get(order.visitId);
+      const record = recordById.get(order.recordId);
       if (!record) continue;
       const expected = courseChargeItems(record.planItems).items;
       if (!courseChargeItemsEqual(expected, order.items)) {
@@ -339,7 +340,7 @@ export class ChargesService {
     }
     const existing = await this.prisma.chargeOrder.findFirst({
       where: {
-        visitId: record.visitId,
+        recordId: record.id,
         isCourse: true,
         status: { not: "void" },
       },
@@ -356,6 +357,7 @@ export class ChargesService {
         patientId: record.patientId,
         visitId: record.visitId,
         isCourse: true,
+        recordId: record.id,
         chargeDate: await this.initialVisitDate(record.visitId),
         receivable,
         items: { create: items },
@@ -371,7 +373,7 @@ export class ChargesService {
     }
     const order = await this.prisma.chargeOrder.findFirst({
       where: {
-        visitId: record.visitId,
+        recordId: record.id,
         isCourse: true,
         status: { not: "void" },
       },
@@ -423,7 +425,7 @@ export class ChargesService {
     }
     let order = await this.prisma.chargeOrder.findFirst({
       where: {
-        visitId: initial.visitId,
+        recordId: initial.id,
         isCourse: true,
         status: { not: "void" },
       },
@@ -446,6 +448,7 @@ export class ChargesService {
           patientId: dto.patientId,
           visitId: initial.visitId,
           isCourse: true,
+          recordId: initial.id,
           chargeDate: await this.initialVisitDate(initial.visitId),
           receivable,
           items: { create: items },

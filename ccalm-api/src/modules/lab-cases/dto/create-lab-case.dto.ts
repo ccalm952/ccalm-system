@@ -1,7 +1,5 @@
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, Matches } from "class-validator";
-
-import { LAB_CASE_KINDS } from "../lab-case-options";
+import { IsInt, IsOptional, IsString, Matches } from "class-validator";
 
 const FDI_TOOTH_LIST =
   /^$|^(?:[1-4][1-8]|[5-8][1-5])(?:,(?:[1-4][1-8]|[5-8][1-5]))*$/;
@@ -27,10 +25,6 @@ export class CreateLabCaseDto {
     message: "牙位只能填 FDI 编号，如11,12,36",
   })
   teeth?: string;
-
-  @IsOptional()
-  @IsIn(LAB_CASE_KINDS)
-  kind?: (typeof LAB_CASE_KINDS)[number];
 
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "取模日期格式无效" })
   impressedAt!: string;

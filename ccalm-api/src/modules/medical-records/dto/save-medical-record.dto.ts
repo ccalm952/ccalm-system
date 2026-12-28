@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO8601,
   IsNumber,
   IsOptional,
   IsString,
@@ -36,8 +37,16 @@ export class TreatmentEntryDto extends ToothEntryDto {
   labImpress?: boolean;
 
   @IsOptional()
+  @IsInt()
+  labImpressId?: number;
+
+  @IsOptional()
   @IsBoolean()
   labSeated?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  labSeatId?: number;
 }
 
 export class PlanLineDto {
@@ -110,28 +119,6 @@ export class PlanLineCompletionDto {
   @Type(() => Number)
   @IsInt()
   planLineIndex?: number;
-}
-
-export class LabImpressionDto {
-  @IsString()
-  @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如11,12,36",
-  })
-  teeth!: string;
-
-  /** fixed | removable | implant_crown */
-  @IsOptional()
-  @IsString()
-  kind?: string;
-}
-
-export class LabSeatingDto {
-  @IsOptional()
-  @IsString()
-  @Matches(FDI_TOOTH_LIST, {
-    message: "牙位只能填 FDI 编号，如11,12,36",
-  })
-  teeth?: string;
 }
 
 export class SaveMedicalRecordDto {
@@ -227,19 +214,10 @@ export class SaveMedicalRecordDto {
   @IsString()
   remark?: string;
 
-  /** 处置行勾选「本次取模」：每条建一个待送工加工件 */
+  /** 编辑时打开病历那一刻的更新时间，用于发现他人已先修改 */
   @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => LabImpressionDto)
-  labImpressions?: LabImpressionDto[];
-
-  /** 处置行勾选「已戴入」：按牙位闭环待戴入件 */
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => LabSeatingDto)
-  labSeatings?: LabSeatingDto[];
+  @IsISO8601()
+  updatedAt?: string;
 
   /** 病历相关影像，按提交顺序保存 */
   @IsOptional()

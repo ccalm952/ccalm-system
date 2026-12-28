@@ -1,4 +1,4 @@
-import type { LabCaseKind, LabCaseStatus } from "./options";
+import type { LabCaseStatus } from "./options";
 
 export type LabCase = {
   id: number;
@@ -8,9 +8,8 @@ export type LabCase = {
   chartNo: string;
   impressRecordId: number | null;
   impressVisitId: number | null;
+  seatedRecordId: number | null;
   teeth: string;
-  kind: LabCaseKind;
-  kindLabel: string;
   status: LabCaseStatus;
   statusLabel: string;
   impressedAt: string;

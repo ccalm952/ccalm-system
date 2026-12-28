@@ -433,7 +433,7 @@ export class AppointmentsService {
     }
 
     // 预约与未完成就诊同事务写入，避免预约已改、就诊未同步；
-    // 有 visitId 就回写开放中的就诊医生（含本次未改 doctor），对齐历史漂移；
+    // 有 visitId 就回写开放中的就诊医生和日期时间；
     // 已完成/已取消的就诊是历史事实，不回写。
     await this.prisma.$transaction(async (tx) => {
       await tx.appointment.update({
@@ -462,7 +462,7 @@ export class AppointmentsService {
       if (existing.visitId != null) {
         await tx.patientVisit.updateMany({
           where: { id: existing.visitId, status: { in: OPEN_VISIT_STATUSES } },
-          data: { doctor },
+          data: { doctor, visitDate, startTime, endTime },
         });
       }
     });

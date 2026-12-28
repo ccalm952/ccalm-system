@@ -1,18 +1,3 @@
-export type LabCaseKind = "fixed" | "removable" | "implant_crown";
-
-export const LAB_CASE_KIND_OPTIONS: {
-  value: LabCaseKind;
-  label: string;
-}[] = [
-  { value: "fixed", label: "固定修复" },
-  { value: "removable", label: "活动义齿" },
-  { value: "implant_crown", label: "种植冠" },
-];
-
-export function labCaseKindLabel(kind: string): string {
-  return LAB_CASE_KIND_OPTIONS.find((o) => o.value === kind)?.label ?? kind;
-}
-
 export type LabCaseStatus =
   | "pending_send"
   | "in_lab"

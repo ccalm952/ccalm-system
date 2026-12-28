@@ -41,7 +41,6 @@ export function PlanLineQuoteInputs({
   function applyAmount(nextAmount: number) {
     if (line.unitPrice == null) return;
     onChange({
-      quantity,
       discountPercent: discountPercentFromAmount(
         line.unitPrice,
         quantity,
@@ -63,7 +62,6 @@ export function PlanLineQuoteInputs({
           const next = toNumber(e.target.value);
           onChange({
             unitPrice: next,
-            quantity,
             // 改标价后按原折扣比例重算；无折扣则保持满额
             discountPercent:
               next == null
@@ -112,7 +110,7 @@ export function PlanLineQuoteInputs({
               if (amountDraft == null) return;
               const nextAmount = toNumber(amountDraft);
               if (nextAmount == null) {
-                onChange({ quantity, discountPercent: null });
+                onChange({ discountPercent: null });
               } else {
                 applyAmount(nextAmount);
               }

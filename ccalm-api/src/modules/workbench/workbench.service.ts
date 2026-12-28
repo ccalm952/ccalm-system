@@ -74,7 +74,7 @@ export class WorkbenchService {
       }),
       this.prisma.medicalRecord.findMany({
         where: {
-          type: "first",
+          type: { in: ["first", "orthoFirst"] },
           planItems: {
             some: {
               OR: [
@@ -202,6 +202,7 @@ export class WorkbenchService {
         name: r.patient.name,
         phone: r.patient.phone,
         chartNo: r.patient.chartNo,
+        type: r.type,
         firstVisitDate: r.visitDate,
         doneCount: progress.done,
         totalCount: progress.total,

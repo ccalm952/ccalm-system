@@ -1,13 +1,3 @@
-export const LAB_CASE_KINDS = ["fixed", "removable", "implant_crown"] as const;
-
-export type LabCaseKind = (typeof LAB_CASE_KINDS)[number];
-
-export const LAB_CASE_KIND_LABELS: Record<LabCaseKind, string> = {
-  fixed: "固定修复",
-  removable: "活动义齿",
-  implant_crown: "种植冠",
-};
-
 export const LAB_CASE_STATUSES = [
   "pending_send",
   "in_lab",
@@ -75,10 +65,6 @@ export const LAB_CASE_OPEN_STATUSES: LabCaseStatus[] = [
 
 export function isLabCaseStatus(v: string): v is LabCaseStatus {
   return (LAB_CASE_STATUSES as readonly string[]).includes(v);
-}
-
-export function isLabCaseKind(v: string): v is LabCaseKind {
-  return (LAB_CASE_KINDS as readonly string[]).includes(v);
 }
 
 export function isLabCaseReturnPurpose(v: string): v is LabCaseReturnPurpose {

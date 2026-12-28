@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -7,11 +8,10 @@ import type { MedicalRecord, Prisma } from "@prisma/client";
 
 import { PrismaService } from "../../prisma/prisma.service";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
-import { isLabCaseKind, type LabCaseKind } from "../lab-cases/lab-case-options";
 import { labCaseTeethMatch } from "../lab-cases/lab-case-teeth";
-import { LabCasesService } from "../lab-cases/lab-cases.service";
 import {
   OPEN_VISIT_STATUSES,
+  RECORD_VISIT_REMARK,
   visitKindForRecordType,
 } from "../visits/visit-options";
 import { SaveMedicalRecordDto } from "./dto/save-medical-record.dto";
@@ -20,6 +20,7 @@ import {
   isTreatmentRequired,
   isOrthoRecordType,
   isReturnRecordType,
+  isTeethSubsetOfGroup,
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordType,
   normalizeIds,
@@ -27,10 +28,10 @@ import {
   normalizeToothEntries,
   normalizeTreatmentEntries,
   pickRecordContent,
-  restoreTreatmentLabFlags,
   planGroupLabel,
   type PlanItemInput,
   planItemDoneDate,
+  returnTypeForFirst,
 } from "./record-rules";
 import { normalizeRecordImageIds } from "./record-images";
 
@@ -63,18 +64,6 @@ const RECORD_INCLUDE = {
   planLineCompletions: {
     select: { planLineId: true },
     orderBy: { planLineId: "asc" },
-  },
-  labCases: {
-    where: { status: { not: "cancelled" } },
-    select: { teeth: true },
-  },
-  patient: {
-    select: {
-      labCases: {
-        where: { status: "seated" },
-        select: { teeth: true, seatedAt: true, seatedRecordId: true },
-      },
-    },
   },
 } satisfies Prisma.MedicalRecordInclude;
 
@@ -139,12 +128,7 @@ function mapRecord(r: RecordWithPlan) {
             : null,
       };
     }),
-    treatment: restoreTreatmentLabFlags(
-      normalizeTreatmentEntries(r.treatment),
-      { id: r.id, visitDate: r.visitDate },
-      r.labCases,
-      r.patient.labCases,
-    ),
+    treatment: normalizeTreatmentEntries(r.treatment),
     advice: r.advice,
     remark: r.remark,
     images: r.images.map((link) => ({
@@ -171,10 +155,7 @@ function mapRecord(r: RecordWithPlan) {
 
 @Injectable()
 export class MedicalRecordsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly labCases: LabCasesService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(patientId: number) {
     const rows = await this.prisma.medicalRecord.findMany({
@@ -189,7 +170,7 @@ export class MedicalRecordsService {
     tx: Prisma.TransactionClient,
     dto: SaveMedicalRecordDto,
     doctor: string,
-  ): Promise<number | null> {
+  ): Promise<number> {
     if (dto.createVisit) {
       // 同一天已有「已预约 / 已到店、还没写病历」的就诊就复用它，避免正畸点过「就诊」后又多出一条
       const openVisit = await tx.patientVisit.findFirst({
@@ -214,7 +195,7 @@ export class MedicalRecordsService {
           status: "completed",
           doctor,
           completedAt: new Date(),
-          remark: "由病历创建",
+          remark: RECORD_VISIT_REMARK,
         },
       });
       await tx.appointment.create({
@@ -248,21 +229,20 @@ export class MedicalRecordsService {
     return visit.id;
   }
 
-  /** 写了病历即治疗完成；病历填了医生时就诊医生以病历为准 */
+  /** 写了病历即治疗完成；病历填了医生时就诊医生以病历为准；返回就诊的日期时间 */
   private async syncVisit(
     tx: Prisma.TransactionClient,
-    visitId: number | null,
+    visitId: number,
     doctor: string,
     visitTime = "",
   ) {
-    if (visitId == null) return;
-    const visit = await tx.patientVisit.findUnique({
+    const visit = await tx.patientVisit.findUniqueOrThrow({
       where: { id: visitId },
-      select: { startTime: true, endTime: true },
+      select: { visitDate: true, startTime: true, endTime: true },
     });
-    const startTime = visit?.startTime || visitTime;
+    const startTime = visit.startTime || visitTime;
     const endTime =
-      visit?.endTime ||
+      visit.endTime ||
       (startTime ? fromMinutes(toMinutes(startTime) + 30) : "");
     await tx.patientVisit.updateMany({
       where: { id: visitId, status: { in: OPEN_VISIT_STATUSES } },
@@ -293,7 +273,86 @@ export class MedicalRecordsService {
         ...(startTime ? { startTime, endTime } : {}),
       },
     });
+    return { visitDate: visit.visitDate, visitTime: startTime };
   }
+  /** 编辑病历改了日期时间时，同步到所在就诊、预约和同就诊的其他病历 */
+  private async rescheduleVisit(
+    tx: Prisma.TransactionClient,
+    visitId: number,
+    visitDate: string,
+    nextTime: string | undefined,
+  ) {
+    const visit = await tx.patientVisit.findUniqueOrThrow({
+      where: { id: visitId },
+      select: { visitDate: true, startTime: true, endTime: true },
+    });
+    const visitTime = nextTime ?? visit.startTime;
+    if (visit.visitDate === visitDate && visit.startTime === visitTime) return;
+    const duration =
+      visit.startTime && visit.endTime
+        ? toMinutes(visit.endTime) - toMinutes(visit.startTime)
+        : 30;
+    const endTime = visitTime
+      ? fromMinutes(toMinutes(visitTime) + (duration > 0 ? duration : 30))
+      : "";
+    const data = { visitDate, startTime: visitTime, endTime };
+    await tx.patientVisit.update({ where: { id: visitId }, data });
+    await tx.appointment.updateMany({ where: { visitId }, data });
+    await tx.medicalRecord.updateMany({
+      where: { visitId },
+      data: { visitDate, visitTime },
+    });
+    await tx.chargeOrder.updateMany({
+      where: { isCourse: true, record: { visitId } },
+      data: { chargeDate: visitDate },
+    });
+    await tx.labCase.updateMany({
+      where: { impressRecord: { visitId }, status: { not: "cancelled" } },
+      data: { impressedAt: visitDate },
+    });
+    await tx.labCase.updateMany({
+      where: { seatedRecord: { visitId }, status: "seated" },
+      data: { seatedAt: visitDate },
+    });
+  }
+
+  /** 病历换走后，原就诊没有其他病历时：由病历建的空就诊删掉，其余恢复为待写病历 */
+  private async releaseVisit(tx: Prisma.TransactionClient, visitId: number) {
+    const visit = await tx.patientVisit.findUnique({
+      where: { id: visitId },
+      select: {
+        status: true,
+        remark: true,
+        _count: {
+          select: {
+            medicalRecords: true,
+            chargeOrders: true,
+            chargePayments: true,
+            images: true,
+          },
+        },
+      },
+    });
+    if (!visit || visit._count.medicalRecords > 0) return;
+    if (
+      visit.remark === RECORD_VISIT_REMARK &&
+      visit._count.chargeOrders === 0 &&
+      visit._count.chargePayments === 0 &&
+      visit._count.images === 0 &&
+      (await tx.labCase.count({
+        where: { impressVisitId: visitId, status: { not: "cancelled" } },
+      })) === 0
+    ) {
+      await tx.appointment.deleteMany({ where: { visitId } });
+      await tx.patientVisit.delete({ where: { id: visitId } });
+      return;
+    }
+    if (visit.status !== "completed") return;
+    const data = { status: "booked", completedAt: null };
+    await tx.patientVisit.update({ where: { id: visitId }, data });
+    await tx.appointment.updateMany({ where: { visitId }, data });
+  }
+
   /** 正畸类病历把未结束正畸档案的上次就诊推到病历日期；只往后推 */
   private async syncOrthodontics(
     tx: Prisma.TransactionClient,
@@ -317,8 +376,8 @@ export class MedicalRecordsService {
     tx: Prisma.TransactionClient,
     dto: SaveMedicalRecordDto,
     existing: MedicalRecord | null,
-  ): Promise<number[]> {
-    if (!isReturnRecordType(dto.type)) return [];
+  ): Promise<{ ids: number[]; parentType: string | null }> {
+    if (!isReturnRecordType(dto.type)) return { ids: [], parentType: null };
     const existingIds = existing
       ? (
           await tx.planItemVisit.findMany({
@@ -330,7 +389,7 @@ export class MedicalRecordsService {
     const ids = normalizeIds(
       dto.planItemIds !== undefined ? dto.planItemIds : existingIds,
     );
-    if (!ids.length) return [];
+    if (!ids.length) return { ids: [], parentType: null };
     const items = await tx.treatmentPlanItem.findMany({
       where: { id: { in: ids } },
       include: { record: { select: { patientId: true, type: true } } },
@@ -348,7 +407,7 @@ export class MedicalRecordsService {
     if (new Set(items.map((item) => item.recordId)).size > 1) {
       throw new BadRequestException("只能关联同一份初诊的治疗计划");
     }
-    return ids;
+    return { ids, parentType: items[0].record.type };
   }
 
   /** 解析本次标记完成的计划明细；初诊新建行按提交下标映射，复诊仅允许本复诊归属计划组下的明细 */
@@ -474,6 +533,19 @@ export class MedicalRecordsService {
     if (planItems.length > 1) {
       throw new BadRequestException("治疗计划只允许一个牙位组");
     }
+    for (const item of planItems) {
+      if (!item.lines.length) {
+        throw new BadRequestException("请选择治疗计划项目");
+      }
+      const outside = item.lines.find(
+        (line) => !isTeethSubsetOfGroup(line.teeth, item.teeth),
+      );
+      if (outside) {
+        throw new BadRequestException(
+          `治疗计划「${outside.name}」的牙位不在整组牙位内`,
+        );
+      }
+    }
     return {
       data: {
         type: dto.type,
@@ -557,45 +629,51 @@ export class MedicalRecordsService {
     }
   }
 
-  private resolveLabImpressKind(raw: string | undefined): LabCaseKind {
-    const kind = raw?.trim() || "fixed";
-    if (!isLabCaseKind(kind)) {
-      throw new BadRequestException("加工件类型无效");
-    }
-    return kind;
-  }
-
+  /** 按处置行绑定的加工件同步取模和戴入，并把新建加工件的 id 写回处置行 */
   private async applyLabCaseHooks(
     tx: Prisma.TransactionClient,
-    dto: SaveMedicalRecordDto,
-    record: {
-      id: number;
-      visitId: number | null;
-      visitDate: string;
-      doctor: string;
-      treatment: unknown;
-    },
+    record: MedicalRecord,
   ) {
     const treatment = normalizeTreatmentEntries(record.treatment);
-    const kindByTeeth = new Map(
-      (dto.labImpressions ?? []).map((item) => [
-        item.teeth.trim(),
-        this.resolveLabImpressKind(item.kind),
-      ]),
-    );
-    const wantedImpress = treatment.filter((entry) => entry.labImpress);
-    const existingImpress = await tx.labCase.findMany({
-      where: {
-        impressRecordId: record.id,
-        status: { not: "cancelled" },
-      },
+    const impressCases = await tx.labCase.findMany({
+      where: { impressRecordId: record.id, status: { not: "cancelled" } },
     });
-    for (const row of existingImpress) {
-      if (
-        wantedImpress.some((entry) => labCaseTeethMatch(row.teeth, entry.teeth))
-      ) {
+    const keptImpress = new Set<number>();
+    for (const entry of treatment) {
+      if (!entry.labImpress) continue;
+      const data = {
+        impressVisitId: record.visitId,
+        teeth: entry.teeth,
+        impressedAt: record.visitDate,
+        doctor: record.doctor,
+      };
+      const existing = impressCases.find(
+        (row) => row.id === entry.labImpressId && !keptImpress.has(row.id),
+      );
+      if (existing) {
+        if (
+          existing.status !== "pending_send" &&
+          !labCaseTeethMatch(existing.teeth, entry.teeth)
+        ) {
+          throw new BadRequestException("该加工件已送工，不能修改取模的牙位");
+        }
+        await tx.labCase.update({ where: { id: existing.id }, data });
+        keptImpress.add(existing.id);
         continue;
       }
+      const created = await tx.labCase.create({
+        data: {
+          ...data,
+          patientId: record.patientId,
+          impressRecordId: record.id,
+          status: "pending_send",
+        },
+      });
+      entry.labImpressId = created.id;
+      keptImpress.add(created.id);
+    }
+    for (const row of impressCases) {
+      if (keptImpress.has(row.id)) continue;
       if (row.status !== "pending_send") {
         throw new BadRequestException("该加工件已送工，不能取消本次取模");
       }
@@ -604,49 +682,51 @@ export class MedicalRecordsService {
         data: { status: "cancelled" },
       });
     }
-    for (const entry of wantedImpress) {
-      await this.labCases.createFromImpress({
-        patientId: dto.patientId,
-        impressRecordId: record.id,
-        impressVisitId: record.visitId,
-        teeth: entry.teeth.trim(),
-        kind: kindByTeeth.get(entry.teeth.trim()) ?? "fixed",
-        impressedAt: record.visitDate,
-        doctor: record.doctor,
-        tx,
+
+    const seatIds = new Set<number>();
+    for (const entry of treatment) {
+      if (!entry.labSeated) continue;
+      if (entry.labSeatId == null) {
+        throw new BadRequestException("请选择要戴入的加工件");
+      }
+      if (seatIds.has(entry.labSeatId)) {
+        throw new BadRequestException("同一个加工件只能戴入一次");
+      }
+      seatIds.add(entry.labSeatId);
+    }
+    await tx.labCase.updateMany({
+      where: {
+        seatedRecordId: record.id,
+        status: "seated",
+        id: { notIn: [...seatIds] },
+      },
+      data: { status: "pending_seat", seatedAt: null, seatedRecordId: null },
+    });
+    for (const id of seatIds) {
+      const seated = await tx.labCase.updateMany({
+        where: {
+          id,
+          patientId: record.patientId,
+          OR: [
+            { status: "pending_seat" },
+            { status: "seated", seatedRecordId: record.id },
+          ],
+        },
+        data: {
+          status: "seated",
+          seatedAt: record.visitDate,
+          seatedRecordId: record.id,
+        },
       });
+      if (!seated.count) {
+        throw new BadRequestException("所选加工件不在待戴入状态");
+      }
     }
 
-    const wantedSeat = treatment.filter((entry) => entry.labSeated);
-    const seated = await tx.labCase.findMany({
-      where: { patientId: dto.patientId, status: "seated" },
+    await tx.medicalRecord.update({
+      where: { id: record.id },
+      data: { treatment },
     });
-    for (const row of seated) {
-      const owned =
-        row.seatedRecordId === record.id ||
-        (row.seatedRecordId == null &&
-          row.seatedAt === record.visitDate &&
-          treatment.some((entry) => labCaseTeethMatch(row.teeth, entry.teeth)));
-      if (!owned) continue;
-      if (
-        wantedSeat.some((entry) => labCaseTeethMatch(row.teeth, entry.teeth))
-      ) {
-        continue;
-      }
-      await tx.labCase.update({
-        where: { id: row.id },
-        data: { status: "pending_seat", seatedAt: null, seatedRecordId: null },
-      });
-    }
-    for (const entry of wantedSeat) {
-      await this.labCases.seatFromRecord({
-        patientId: dto.patientId,
-        recordId: record.id,
-        teeth: entry.teeth.trim() || undefined,
-        seatedAt: record.visitDate,
-        tx,
-      });
-    }
   }
 
   async create(dto: SaveMedicalRecordDto) {
@@ -654,14 +734,24 @@ export class MedicalRecordsService {
       where: { id: dto.patientId },
     });
     if (!patient) throw new NotFoundException("患者不存在");
-    const { data, planItems } = this.toData(dto);
     const record = await this.prisma.$transaction(async (tx) => {
-      const planItemIds = await this.resolvePlanItemIds(tx, dto, null);
+      const { ids: planItemIds, parentType } = await this.resolvePlanItemIds(
+        tx,
+        dto,
+        null,
+      );
+      if (parentType) dto.type = returnTypeForFirst(parentType);
+      const { data, planItems } = this.toData(dto);
       const visitId = await this.resolveVisitId(tx, dto, data.doctor);
-      await this.syncVisit(tx, visitId, data.doctor, data.visitTime);
-      await this.syncOrthodontics(tx, dto.patientId, dto.type, data.visitDate);
+      const when = await this.syncVisit(
+        tx,
+        visitId,
+        data.doctor,
+        data.visitTime,
+      );
+      await this.syncOrthodontics(tx, dto.patientId, dto.type, when.visitDate);
       const created = await tx.medicalRecord.create({
-        data: { patientId: dto.patientId, visitId, ...data },
+        data: { patientId: dto.patientId, visitId, ...data, ...when },
       });
       await this.syncPlanItems(tx, created.id, planItems);
       const completedLineIds = await this.resolveLineCompletionIds(
@@ -679,11 +769,7 @@ export class MedicalRecordsService {
         dto.patientId,
         dto.imageIds ?? [],
       );
-      const saved = await tx.medicalRecord.findUniqueOrThrow({
-        where: { id: created.id },
-        include: RECORD_INCLUDE,
-      });
-      await this.applyLabCaseHooks(tx, dto, saved);
+      await this.applyLabCaseHooks(tx, created);
       return tx.medicalRecord.findUniqueOrThrow({
         where: { id: created.id },
         include: RECORD_INCLUDE,
@@ -700,15 +786,46 @@ export class MedicalRecordsService {
     if (existing.patientId !== dto.patientId) {
       throw new BadRequestException("病历不属于该患者");
     }
-    const { data, planItems } = this.toData(dto);
     const record = await this.prisma.$transaction(async (tx) => {
-      const planItemIds = await this.resolvePlanItemIds(tx, dto, existing);
+      const claimed = await tx.medicalRecord.updateMany({
+        where: {
+          id,
+          updatedAt: dto.updatedAt
+            ? new Date(dto.updatedAt)
+            : existing.updatedAt,
+        },
+        data: { updatedAt: new Date() },
+      });
+      if (!claimed.count) {
+        throw new ConflictException(
+          "这份病历已被其他人修改，请重新打开后再编辑",
+        );
+      }
+      const { ids: planItemIds, parentType } = await this.resolvePlanItemIds(
+        tx,
+        dto,
+        existing,
+      );
+      if (parentType) dto.type = returnTypeForFirst(parentType);
+      const { data, planItems } = this.toData(dto);
       const visitId = await this.resolveVisitId(tx, dto, data.doctor);
-      await this.syncVisit(tx, visitId, data.doctor, data.visitTime);
-      await this.syncOrthodontics(tx, dto.patientId, dto.type, data.visitDate);
-      await tx.medicalRecord.update({
+      if (visitId === existing.visitId) {
+        await this.rescheduleVisit(tx, visitId, data.visitDate, dto.visitTime);
+      }
+      const when = await this.syncVisit(
+        tx,
+        visitId,
+        data.doctor,
+        data.visitTime,
+      );
+      await this.syncOrthodontics(tx, dto.patientId, dto.type, when.visitDate);
+      const updated = await tx.medicalRecord.update({
         where: { id },
-        data: { visitId, ...data },
+        data: { visitId, ...data, ...when },
+      });
+      await tx.chargeOrder.updateMany({
+        where: { recordId: id, isCourse: true },
+        data: { visitId, chargeDate: when.visitDate },
       });
       await this.syncPlanItems(tx, id, planItems);
       const completedLineIds = await this.resolveLineCompletionIds(
@@ -721,11 +838,10 @@ export class MedicalRecordsService {
       await this.writePlanItemVisits(tx, id, planItemIds);
       await this.writePlanLineCompletions(tx, id, completedLineIds);
       await this.syncRecordImages(tx, id, dto.patientId, dto.imageIds);
-      const saved = await tx.medicalRecord.findUniqueOrThrow({
-        where: { id },
-        include: RECORD_INCLUDE,
-      });
-      await this.applyLabCaseHooks(tx, dto, saved);
+      await this.applyLabCaseHooks(tx, updated);
+      if (existing.visitId != null && existing.visitId !== visitId) {
+        await this.releaseVisit(tx, existing.visitId);
+      }
       return tx.medicalRecord.findUniqueOrThrow({
         where: { id },
         include: RECORD_INCLUDE,
@@ -739,6 +855,13 @@ export class MedicalRecordsService {
       where: { id },
     });
     if (!existing) throw new NotFoundException("病历不存在");
+    if (
+      (await this.prisma.chargeOrder.count({ where: { recordId: id } })) > 0
+    ) {
+      throw new BadRequestException(
+        "该就诊已关联收费，请先处理相关收费后再删除病历",
+      );
+    }
     if (existing.visitId != null) {
       const visit = await this.prisma.patientVisit.findUnique({
         where: { id: existing.visitId },
@@ -757,6 +880,23 @@ export class MedicalRecordsService {
       }
     }
     await this.prisma.$transaction(async (tx) => {
+      const sentLabCases = await tx.labCase.count({
+        where: {
+          impressRecordId: id,
+          status: { notIn: ["pending_send", "cancelled"] },
+        },
+      });
+      if (sentLabCases > 0) {
+        throw new BadRequestException("该病历的加工件已送工，不能删除这份病历");
+      }
+      await tx.labCase.updateMany({
+        where: { impressRecordId: id, status: "pending_send" },
+        data: { status: "cancelled", impressVisitId: null },
+      });
+      await tx.labCase.updateMany({
+        where: { seatedRecordId: id, status: "seated" },
+        data: { status: "pending_seat", seatedAt: null, seatedRecordId: null },
+      });
       await tx.medicalRecord.delete({ where: { id } });
       if (existing.visitId == null) return;
       // 病历删去后，若该就诊已无其他病历和收费单，关联的就诊与预约一并删除

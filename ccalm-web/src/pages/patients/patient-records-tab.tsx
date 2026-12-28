@@ -28,7 +28,7 @@ import {
   type MedicalRecordField,
   medicalRecordTypeLabel,
   returnTypeForFirst,
-  openReturnPlanForRecords,
+  openCourses,
   planCourseStatus,
   planItemAmount,
   planLineProgress,
@@ -112,7 +112,7 @@ function PlanItemStatus({
   item: PlanItem;
   open: boolean;
   ownHandled: boolean;
-  onWriteReturn: () => void;
+  onWriteReturn?: () => void;
   onToggle: () => void;
 }) {
   return (
@@ -143,11 +143,11 @@ function PlanItemStatus({
       )}{" "}
       {item.doneDate ? (
         <span className="text-primary">已完成{item.doneDate}</span>
-      ) : (
+      ) : onWriteReturn ? (
         <Button type="button" variant="outline" onClick={onWriteReturn}>
           写复诊
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -224,8 +224,8 @@ function PlanFollowUps({
   visits: PatientVisit[];
   records: MedicalRecord[];
   chargeByVisit: Map<number, VisitCharge>;
-  onEdit: (record: MedicalRecord) => void;
-  onDelete: (record: MedicalRecord) => void;
+  onEdit?: (record: MedicalRecord) => void;
+  onDelete?: (record: MedicalRecord) => void;
   onImagesChanged: () => void | Promise<void>;
 }) {
   // records 已按 planItemIds 挂到本计划组的复诊；处置牙位打分只用于挑展示内容。
@@ -311,20 +311,24 @@ function PlanFollowUps({
                   {r.visitId != null && chargeByVisit.has(r.visitId) ? (
                     <ChargeSummary charge={chargeByVisit.get(r.visitId)!} />
                   ) : null}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => onEdit(r)}
-                  >
-                    编辑
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => onDelete(r)}
-                  >
-                    删除
-                  </Button>
+                  {onEdit ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => onEdit(r)}
+                    >
+                      编辑
+                    </Button>
+                  ) : null}
+                  {onDelete ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => onDelete(r)}
+                    >
+                      删除
+                    </Button>
+                  ) : null}
                 </div>
               </div>
               <div className="flex flex-col">
@@ -374,10 +378,10 @@ function RecordBody({
   followUps: Map<number, MedicalRecord[]>;
   visits: PatientVisit[];
   chargeByVisit: Map<number, VisitCharge>;
-  onWriteReturn: (planItemId: number) => void;
+  onWriteReturn?: (planItemId: number) => void;
   onToggleItem: (planItemId: number) => void;
-  onEditRecord: (record: MedicalRecord) => void;
-  onDeleteRecord: (record: MedicalRecord) => void;
+  onEditRecord?: (record: MedicalRecord) => void;
+  onDeleteRecord?: (record: MedicalRecord) => void;
   onImagesChanged: () => void | Promise<void>;
 }) {
   const firstType = record.type === "first" || record.type === "orthoFirst";
@@ -424,7 +428,11 @@ function RecordBody({
                       line.id != null &&
                       record.completedPlanLineIds.includes(line.id),
                   )}
-                  onWriteReturn={() => onWriteReturn(item.id as number)}
+                  onWriteReturn={
+                    onWriteReturn
+                      ? () => onWriteReturn(item.id as number)
+                      : undefined
+                  }
                   onToggle={() => onToggleItem(item.id as number)}
                 />
               ) : null;
@@ -532,6 +540,7 @@ export function PatientRecordsTab({
   const { me } = useAuth();
   const canViewCharge = can(me, "charge.view");
   const canEditCharge = can(me, "charge.edit");
+  const canEditRecord = can(me, "record.edit");
   const [records, setRecords] = React.useState<MedicalRecord[]>([]);
   const [visits, setVisits] = React.useState<PatientVisit[]>([]);
   const [charges, setCharges] = React.useState<ChargeOrder[]>([]);
@@ -609,15 +618,22 @@ export function PatientRecordsTab({
   // 从工作台「待写病历」点进来：自动打开这次就诊的病历编辑器
   const openedFocusVisit = React.useRef(false);
   React.useEffect(() => {
-    if (focusVisitId == null || openedFocusVisit.current || loading) return;
+    if (
+      focusVisitId == null ||
+      !canEditRecord ||
+      openedFocusVisit.current ||
+      loading
+    ) {
+      return;
+    }
     if (!visits.some((v) => v.id === focusVisitId)) return;
     openedFocusVisit.current = true;
     setEditing({
       record: null,
-      plan: openReturnPlanForRecords(records),
+      plan: null,
       visitId: focusVisitId,
     });
-  }, [focusVisitId, visits, records, loading]);
+  }, [focusVisitId, canEditRecord, visits, loading]);
 
   const isFirstType = (r: MedicalRecord) =>
     r.type === "first" || r.type === "orthoFirst";
@@ -679,6 +695,16 @@ export function PatientRecordsTab({
     const rec = records.find((r) => r.id === focusRecordId);
     if (!rec) return;
     focusFollowUpsOpened.current = true;
+    if (!isFirstType(rec) && rec.planItemIds.length) {
+      const owners = records.filter((r) =>
+        r.treatmentPlan.some(
+          (i) => i.id != null && rec.planItemIds.includes(i.id),
+        ),
+      );
+      setExpanded(new Set(owners.map((r) => r.id)));
+      setOpenPlanItems(new Set(rec.planItemIds));
+      return;
+    }
     const linked = new Set<number>();
     for (const r of records) {
       if (isFirstType(r)) continue;
@@ -752,6 +778,7 @@ export function PatientRecordsTab({
         plan={editing.plan}
         visits={visits}
         initialVisitId={editing.visitId ?? null}
+        courses={editing.visitId != null ? openCourses(records) : undefined}
         onCancel={() => setEditing(null)}
         onSaved={async () => {
           setEditing(null);
@@ -774,10 +801,10 @@ export function PatientRecordsTab({
       addCharges([chargeByVisit.get(o.visitId) ?? NO_CHARGE, o]),
     );
   }
-  const courseOrderByVisit = new Map<number, ChargeOrder>();
+  const courseOrderByRecord = new Map<number, ChargeOrder>();
   for (const o of charges) {
-    if (o.isCourse && o.visitId != null && o.status !== "void") {
-      courseOrderByVisit.set(o.visitId, o);
+    if (o.isCourse && o.recordId != null && o.status !== "void") {
+      courseOrderByRecord.set(o.recordId, o);
     }
   }
   const allExpanded =
@@ -805,7 +832,7 @@ export function PatientRecordsTab({
             items: first.treatmentPlan,
             startItemId: null,
             doctor: first.doctor,
-            returnType: r.type === "orthoReturn" ? "orthoReturn" : "return",
+            returnType: returnTypeForFirst(first.type),
           }
         : null,
     });
@@ -835,14 +862,16 @@ export function PatientRecordsTab({
           >
             {allExpanded ? "全部收起" : "全部展开"}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setEditing({ record: null, plan: null })}
-          >
-            <Plus className="size-3.5" />
-            新建病历
-          </Button>
+          {canEditRecord ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditing({ record: null, plan: null })}
+            >
+              <Plus className="size-3.5" />
+              新建病历
+            </Button>
+          ) : null}
         </div>
       </div>
       <div className="relative flex flex-col gap-4">
@@ -852,10 +881,7 @@ export function PatientRecordsTab({
         <div className="flex flex-col">
           {timeline.map((record) => {
             const isOpen = expanded.has(record.id);
-            const courseOrder =
-              record.visitId != null
-                ? (courseOrderByVisit.get(record.visitId) ?? null)
-                : null;
+            const courseOrder = courseOrderByRecord.get(record.id) ?? null;
             const quotedTotal = isFirstType(record)
               ? courseQuotedTotal(record)
               : 0;
@@ -986,20 +1012,24 @@ export function PatientRecordsTab({
                             打印
                           </Button>
                         ) : null}
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => editRecord(record)}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => setDeleting(record)}
-                        >
-                          删除
-                        </Button>
+                        {canEditRecord ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => editRecord(record)}
+                            >
+                              编辑
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setDeleting(record)}
+                            >
+                              删除
+                            </Button>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                     <RecordBody
@@ -1011,19 +1041,22 @@ export function PatientRecordsTab({
                       chargeByVisit={chargeByVisit}
                       onImagesChanged={load}
                       onToggleItem={togglePlanItem}
-                      onWriteReturn={(startItemId) =>
-                        setEditing({
-                          record: null,
-                          plan: {
-                            items: record.treatmentPlan,
-                            startItemId,
-                            doctor: record.doctor,
-                            returnType: returnTypeForFirst(record.type),
-                          },
-                        })
+                      onWriteReturn={
+                        canEditRecord
+                          ? (startItemId) =>
+                              setEditing({
+                                record: null,
+                                plan: {
+                                  items: record.treatmentPlan,
+                                  startItemId,
+                                  doctor: record.doctor,
+                                  returnType: returnTypeForFirst(record.type),
+                                },
+                              })
+                          : undefined
                       }
-                      onEditRecord={editRecord}
-                      onDeleteRecord={setDeleting}
+                      onEditRecord={canEditRecord ? editRecord : undefined}
+                      onDeleteRecord={canEditRecord ? setDeleting : undefined}
                     />
                   </CardContent>
                 </Card>

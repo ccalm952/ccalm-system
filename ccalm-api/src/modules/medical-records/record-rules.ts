@@ -18,12 +18,19 @@ export function isReturnRecordType(
   return type === "return" || type === "orthoReturn";
 }
 
+/** 正畸初诊的复诊是正畸复诊，其余初诊的复诊是复诊 */
+export function returnTypeForFirst(type: string): "return" | "orthoReturn" {
+  return type === "orthoFirst" ? "orthoReturn" : "return";
+}
+
 export type ToothEntry = { teeth: string; text: string };
 
-/** 处置行可记下本次取模、已戴入，便于重开病历回显和取消勾选 */
+/** 处置行可记下本次取模、已戴入，并绑定具体加工件 */
 export type TreatmentEntry = ToothEntry & {
   labImpress?: boolean;
+  labImpressId?: number;
   labSeated?: boolean;
+  labSeatId?: number;
 };
 
 /** 病历正文里的半角逗号统一成全角 */
@@ -146,7 +153,9 @@ export function normalizeTreatmentEntries(raw: unknown): TreatmentEntry[] {
         teeth?: unknown;
         text?: unknown;
         labImpress?: unknown;
+        labImpressId?: unknown;
         labSeated?: unknown;
+        labSeatId?: unknown;
       }) => {
         const entry: TreatmentEntry = {
           teeth:
@@ -156,49 +165,35 @@ export function normalizeTreatmentEntries(raw: unknown): TreatmentEntry[] {
           text:
             typeof e?.text === "string" ? toFullWidthComma(e.text.trim()) : "",
         };
-        if (e?.labImpress === true) entry.labImpress = true;
-        if (e?.labSeated === true) entry.labSeated = true;
+        if (e?.labImpress === true) {
+          entry.labImpress = true;
+          if (Number.isInteger(e.labImpressId)) {
+            entry.labImpressId = e.labImpressId as number;
+          }
+        }
+        if (e?.labSeated === true) {
+          entry.labSeated = true;
+          if (Number.isInteger(e.labSeatId)) {
+            entry.labSeatId = e.labSeatId as number;
+          }
+        }
         return entry;
       },
     )
     .filter((e) => e.teeth || e.text);
 }
 
-/** 重开病历时回显取模/戴入：病历 JSON 已记的，或旧数据里仍能对上的加工件 */
-export function restoreTreatmentLabFlags(
+/** 加工件取消后去掉对应处置行的取模勾选 */
+export function clearLabImpress(
   entries: TreatmentEntry[],
-  record: { id: number; visitDate: string },
-  impressCases: { teeth: string }[],
-  seatedCases: {
-    teeth: string;
-    seatedAt: string | null;
-    seatedRecordId: number | null;
-  }[],
+  labCaseId: number,
 ): TreatmentEntry[] {
   return entries.map((entry) => {
-    const labImpress =
-      entry.labImpress === true ||
-      impressCases.some(
-        (row) =>
-          normalizeTeethFdiString(row.teeth) ===
-          normalizeTeethFdiString(entry.teeth),
-      );
-    const labSeated =
-      entry.labSeated === true ||
-      seatedCases.some(
-        (row) =>
-          (row.seatedRecordId === record.id ||
-            (row.seatedRecordId == null &&
-              row.seatedAt === record.visitDate)) &&
-          normalizeTeethFdiString(row.teeth) ===
-            normalizeTeethFdiString(entry.teeth),
-      );
-    if (!labImpress && !labSeated) return entry;
-    return {
-      ...entry,
-      ...(labImpress ? { labImpress: true } : {}),
-      ...(labSeated ? { labSeated: true } : {}),
-    };
+    if (entry.labImpressId !== labCaseId) return entry;
+    const rest = { ...entry };
+    delete rest.labImpress;
+    delete rest.labImpressId;
+    return rest;
   });
 }
 
@@ -208,6 +203,7 @@ export type PlanLineInput = {
   name: string;
   teeth: string;
   unitPrice: number | null;
+  /** 手填数量；null 表示按牙位颗数 */
   quantity: number | null;
   /** 折扣率（%），null 表示 100 */
   discountPercent: number | null;
@@ -226,19 +222,16 @@ function normalizeDiscountPercent(raw: unknown): number | null {
   return raw;
 }
 
-function normalizePlanLine(
-  e: {
-    id?: unknown;
-    feeItemId?: unknown;
-    name?: unknown;
-    teeth?: unknown;
-    unitPrice?: unknown;
-    quantity?: unknown;
-    discountPercent?: unknown;
-    remark?: unknown;
-  },
-  groupTeeth: string,
-): PlanLineInput | null {
+function normalizePlanLine(e: {
+  id?: unknown;
+  feeItemId?: unknown;
+  name?: unknown;
+  teeth?: unknown;
+  unitPrice?: unknown;
+  quantity?: unknown;
+  discountPercent?: unknown;
+  remark?: unknown;
+}): PlanLineInput | null {
   const name =
     typeof e?.name === "string" ? toFullWidthComma(e.name.trim()) : "";
   const feeItemId = Number.isInteger(e?.feeItemId)
@@ -247,10 +240,8 @@ function normalizePlanLine(
   if (!name && feeItemId == null) return null;
   const teeth =
     typeof e?.teeth === "string" ? normalizeTeethFdiString(e.teeth) : "";
-  if (!isTeethSubsetOfGroup(teeth, groupTeeth)) return null;
   const unitPrice =
     typeof e?.unitPrice === "number" && e.unitPrice >= 0 ? e.unitPrice : null;
-  const qtyTeeth = teeth || groupTeeth;
   const quantity =
     Number.isInteger(e?.quantity) && (e.quantity as number) > 0
       ? (e.quantity as number)
@@ -261,8 +252,7 @@ function normalizePlanLine(
     name,
     teeth,
     unitPrice,
-    quantity:
-      unitPrice == null ? null : (quantity ?? defaultPlanQuantity(qtyTeeth)),
+    quantity,
     discountPercent:
       unitPrice == null ? null : normalizeDiscountPercent(e?.discountPercent),
     remark:
@@ -284,7 +274,6 @@ export function normalizePlanItems(raw: unknown): PlanItemInput[] {
             line && typeof line === "object"
               ? (line as Parameters<typeof normalizePlanLine>[0])
               : {},
-            teeth,
           ),
         )
         .filter((line): line is PlanLineInput => line != null);

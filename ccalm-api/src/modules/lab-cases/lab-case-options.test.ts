@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   daysSinceSent,
-  isLabCaseKind,
   isLabCaseReturnPurpose,
   isLabCaseStatus,
   LAB_CASE_OPEN_STATUSES,
@@ -11,12 +10,10 @@ import {
 } from "./lab-case-options";
 
 describe("lab-case-options", () => {
-  it("识别合法状态与类型", () => {
+  it("识别合法状态", () => {
     expect(isLabCaseStatus("pending_send")).toBe(true);
     expect(isLabCaseStatus("pending_try_abutment")).toBe(true);
     expect(isLabCaseStatus("bogus")).toBe(false);
-    expect(isLabCaseKind("removable")).toBe(true);
-    expect(isLabCaseKind("bridge")).toBe(false);
     expect(isLabCaseReturnPurpose("try_coping")).toBe(true);
   });
 
