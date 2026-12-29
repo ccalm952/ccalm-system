@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { abutmentOptions, COVER_SCREW_OPTION } from "./abutment-options";
+import {
+  abutmentOptions,
+  COVER_SCREW_OPTION,
+  GRAFT_OPTIONS,
+} from "./abutment-options";
 
 describe("abutmentOptions", () => {
   it("没有记录时只有覆盖螺丝", () => {
@@ -12,6 +16,17 @@ describe("abutmentOptions", () => {
       COVER_SCREW_OPTION,
       "405",
       "507",
+    ]);
+  });
+});
+
+describe("GRAFT_OPTIONS", () => {
+  it("包含同期植骨、分期植骨、内提、外提", () => {
+    expect([...GRAFT_OPTIONS]).toEqual([
+      "同期植骨",
+      "分期植骨",
+      "内提",
+      "外提",
     ]);
   });
 });
