@@ -39,12 +39,12 @@ npx shadcn@latest diff <组件名>   # 有 diff 再 overwrite
 | `dialog.tsx` | `DialogFooter` | `flex flex-row justify-end gap-2`（非窄屏 `flex-col-reverse`） |
 | `sonner.tsx` | `useTheme` | 从 `@/components/theme-provider` 导入（非 `next-themes`） |
 | `command.tsx` | `CommandInput` | `text-base md:text-sm`（与 Input 一致，避免 iOS 聚焦放大） |
-| `combobox.tsx` | `ComboboxInput` | `w-full`（非 `w-auto`），表单里铺满；外包 `ComboboxPrimitive.InputGroup`，下拉按整颗输入框定位 |
-| `combobox.tsx` | `ComboboxContent` | 默认 `align="center"`；宽/最小宽 `anchor+6px`（非 `w-(--anchor-width)` + `min-w anchor+spacing(7)`） |
-| `combobox.tsx` | `ComboboxList` | `p-[3px]`（非 `p-1`） |
-| `combobox.tsx` | `ComboboxItem` | `rounded-[15px]`（非 `rounded-xl`）；`pl-[11px]`（非 `pl-2`），文本与触发器对齐 |
+| `combobox.tsx` | `ComboboxInput` | `showTrigger` 默认 `false`（非官方 `true`）；无 trigger/clear 时不渲染 `InputGroupAddon` |
+| `combobox.tsx` | `ComboboxChip` | 高度 `--spacing(5.5)`（22px，非官方 `--spacing(5.25)` / 21px），32px 容器内上下间距与左边一致 |
+| `combobox.tsx` | `ComboboxItem` | 不渲染右侧打钩；`pr-2`（非 `pr-8`） |
+| `select.tsx` | `SelectTrigger` | 不渲染右侧下箭头 |
 | `select.tsx` | `SelectContent` | 去掉 `min-w-36`，面板与触发器等宽 |
-| `select.tsx` | `SelectItem` | 左内边距 `pl-[13px]`，在 `SelectGroup` 内为 `pl-[9px]`（非 `pl-2`），文字左缘对齐触发器边框+`px-3` |
+| `select.tsx` | `SelectItem` | 不渲染右侧打钩；左内边距 `pl-[13px]`、右内边距 `pr-[13px]`，在 `SelectGroup` 内为 `pl-[9px]` / `pr-[9px]`（非 `pl-2` / `pr-8`），文字左缘对齐触发器边框+`px-3` |
 
 ## 已删除的 registry 组件
 
@@ -56,7 +56,7 @@ npx shadcn@latest diff <组件名>   # 有 diff 再 overwrite
 
 ## 已废弃定制（base-rhea 同步后勿恢复）
 
-`combobox.tsx` 曾设 `showTrigger = false` 与条件 `InputGroupAddon`，已在 `c3133cd` 改回官方默认。下拉外观按种植配台另有定制，见上表。
+`combobox.tsx` 输入宽度、下拉对齐/内边距/圆角与配台 chips 布局已改回官方 base-rhea 默认。列表仍用项目 `ScrollArea`。`showTrigger` 默认值、条件 `InputGroupAddon` 与 chip 高度另有定制，见上表。
 `input.tsx` 曾标注 `text-base md:text-sm` 定制，与官方 base-rhea 一致，已改回纯官方文件。
 `dialog.tsx` / `sheet.tsx` 关闭按钮 `bg-secondary`、`command.tsx` 的 `CommandDialog` 默认 `showCloseButton = false` 均与官方 base-rhea 一致，已改回纯官方文件。
 
