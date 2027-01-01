@@ -19,6 +19,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -421,8 +422,10 @@ export function AppointmentDrawer({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="first">初诊</SelectItem>
-                      <SelectItem value="return">复诊</SelectItem>
+                      <SelectGroup>
+                        <SelectItem value="first">初诊</SelectItem>
+                        <SelectItem value="return">复诊</SelectItem>
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </Row>
@@ -479,11 +482,13 @@ export function AppointmentDrawer({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {DURATION_OPTIONS.map((d) => (
-                        <SelectItem key={d} value={String(d)}>
-                          {d}分钟
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {DURATION_OPTIONS.map((d) => (
+                          <SelectItem key={d} value={String(d)}>
+                            {d}分钟
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </Row>

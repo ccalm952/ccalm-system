@@ -18,6 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -921,12 +922,14 @@ export function AppointmentBoardPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">全部医生</SelectItem>
-            {(meta?.doctors ?? []).map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              <SelectItem value="all">全部医生</SelectItem>
+              {(meta?.doctors ?? []).map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
         <div className="flex max-w-full flex-wrap items-center gap-1.5">

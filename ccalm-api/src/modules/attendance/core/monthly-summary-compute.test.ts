@@ -296,8 +296,8 @@ describe("monthSummaryBounds", () => {
   });
 
   it("越界月份会被进位到相邻年份", () => {
-    const bounds = monthSummaryBounds("2026-13");
-    expect(bounds?.startDate).toBe("2027-01-01");
-    expect(bounds?.rangeEnd).toBe("2027-01-31");
+    const bounds = monthSummaryBounds("2098-13");
+    expect(bounds?.startDate).toBe("2099-01-01");
+    expect(bounds?.rangeEnd).toBe("2099-01-31");
   });
 });
