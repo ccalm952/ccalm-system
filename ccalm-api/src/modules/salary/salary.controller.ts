@@ -72,6 +72,12 @@ export class SalaryController {
     return await this.salary.saveGlobalSettings(body.data);
   }
 
+  @Get("doctor-shares/:month")
+  async doctorShares(@Req() req: Request, @Param("month") month: string) {
+    this.assertSalaryAccess(req);
+    return await this.salary.doctorShares(month);
+  }
+
   @Get(":month")
   async getMonth(@Req() req: Request, @Param("month") month: string) {
     this.assertSalaryAccess(req);
