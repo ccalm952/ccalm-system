@@ -13,6 +13,9 @@ export const ROUTES = {
     root: "/patients",
     detail: (id: number) => `/patients/${id}`,
   },
+  followUps: {
+    root: "/follow-ups",
+  },
   attendance: {
     checkIn: "/attendance/check-in",
     stats: "/attendance/stats",
