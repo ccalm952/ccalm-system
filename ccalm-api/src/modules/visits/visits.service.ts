@@ -5,6 +5,13 @@ import {
 } from "@nestjs/common";
 
 import { PrismaService } from "../../prisma/prisma.service";
+import {
+  SAME_DAY_VISIT_MESSAGE,
+  assertNoOccupyingAppointment,
+  assertNoSameDayRecord,
+  assertNoSameDayVisit,
+  findOccupyingAppointment,
+} from "../../common/same-day-clinic";
 import { SaveVisitDto } from "./dto/save-visit.dto";
 
 @Injectable()
@@ -98,6 +105,12 @@ export class VisitsService {
     // 患者详情页「新建就诊」= 已到店，补到店时间；已完成的状态同时记完成时间
     const now = new Date();
     const v = await this.prisma.$transaction(async (tx) => {
+      await assertNoSameDayVisit(tx, dto.patientId, dto.visitDate);
+      const appointment = await findOccupyingAppointment(
+        tx,
+        dto.patientId,
+        dto.visitDate,
+      );
       const visit = await tx.patientVisit.create({
         data: {
           patientId: dto.patientId,
@@ -105,6 +118,26 @@ export class VisitsService {
           completedAt: dto.status === "completed" ? now : null,
         },
       });
+      if (appointment) {
+        if (appointment.visitId != null) {
+          throw new BadRequestException(SAME_DAY_VISIT_MESSAGE);
+        }
+        await tx.appointment.update({
+          where: { id: appointment.id },
+          data: {
+            visitId: visit.id,
+            visitDate: visit.visitDate,
+            startTime: visit.startTime,
+            endTime: visit.endTime,
+            kind: visit.kind,
+            status: visit.status === "completed" ? "completed" : "booked",
+            doctor: visit.doctor,
+            remark: visit.remark,
+            completedAt: visit.completedAt,
+          },
+        });
+        return visit;
+      }
       await tx.appointment.create({
         data: {
           patientId: dto.patientId,
@@ -134,6 +167,20 @@ export class VisitsService {
     if (!existing) throw new NotFoundException("就诊记录不存在");
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
+      if (dto.visitDate !== existing.visitDate) {
+        await assertNoSameDayVisit(tx, existing.patientId, dto.visitDate, id);
+        const linked = await tx.appointment.findUnique({
+          where: { visitId: id },
+          select: { id: true },
+        });
+        await assertNoOccupyingAppointment(
+          tx,
+          existing.patientId,
+          dto.visitDate,
+          linked?.id,
+        );
+        await assertNoSameDayRecord(tx, existing.patientId, dto.visitDate);
+      }
       const visit = await tx.patientVisit.update({
         where: { id },
         data: {

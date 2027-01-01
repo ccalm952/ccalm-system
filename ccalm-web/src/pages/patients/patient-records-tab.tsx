@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import dayjs from "dayjs";
+
 import { api } from "@/lib/api";
 import { formatChargeAmount, sumMoney } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
@@ -36,6 +38,10 @@ import {
   type ToothEntry,
   shouldInsertRelatedImages,
 } from "@/lib/medical-records/record-types";
+import {
+  findSameDayRecord,
+  SAME_DAY_RECORD_MESSAGE,
+} from "@/lib/medical-records/same-day-record";
 import { MedicalRecordEditor, type ReturnPlan } from "./medical-record-editor";
 import { ChargePaymentDialog } from "./charge-payment-dialog";
 import type {
@@ -626,14 +632,19 @@ export function PatientRecordsTab({
     ) {
       return;
     }
-    if (!visits.some((v) => v.id === focusVisitId)) return;
+    const focusVisit = visits.find((v) => v.id === focusVisitId);
+    if (!focusVisit) return;
     openedFocusVisit.current = true;
+    if (findSameDayRecord(records, focusVisit.visitDate)) {
+      toast.error(SAME_DAY_RECORD_MESSAGE);
+      return;
+    }
     setEditing({
       record: null,
       plan: null,
       visitId: focusVisitId,
     });
-  }, [focusVisitId, canEditRecord, visits, loading]);
+  }, [focusVisitId, canEditRecord, visits, records, loading]);
 
   const isFirstType = (r: MedicalRecord) =>
     r.type === "first" || r.type === "orthoFirst";
@@ -777,6 +788,7 @@ export function PatientRecordsTab({
         record={editing.record}
         plan={editing.plan}
         visits={visits}
+        records={records}
         initialVisitId={editing.visitId ?? null}
         courses={editing.visitId != null ? openCourses(records) : undefined}
         onCancel={() => setEditing(null)}
@@ -1043,7 +1055,16 @@ export function PatientRecordsTab({
                       onToggleItem={togglePlanItem}
                       onWriteReturn={
                         canEditRecord
-                          ? (startItemId) =>
+                          ? (startItemId) => {
+                              if (
+                                findSameDayRecord(
+                                  records,
+                                  dayjs().format("YYYY-MM-DD"),
+                                )
+                              ) {
+                                toast.error(SAME_DAY_RECORD_MESSAGE);
+                                return;
+                              }
                               setEditing({
                                 record: null,
                                 plan: {
@@ -1052,7 +1073,8 @@ export function PatientRecordsTab({
                                   doctor: record.doctor,
                                   returnType: returnTypeForFirst(record.type),
                                 },
-                              })
+                              });
+                            }
                           : undefined
                       }
                       onEditRecord={canEditRecord ? editRecord : undefined}

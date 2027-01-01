@@ -7,6 +7,7 @@ import { OrthodonticsCategory } from "@prisma/client";
 import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
+import { ensureSameDayVisit } from "../../common/same-day-clinic";
 import {
   findOrCreatePatient,
   normalizePatientIdentity,
@@ -16,10 +17,7 @@ import {
   UpdateOrthodonticsPatientDto,
 } from "./dto/orthodontics-patient.dto";
 import { daysSinceVisit } from "./follow-up";
-import {
-  OPEN_VISIT_STATUSES,
-  ORTHO_VISIT_REMARK,
-} from "../visits/visit-options";
+import { ORTHO_VISIT_REMARK } from "../visits/visit-options";
 
 const CATEGORY_SET = new Set<string>(Object.values(OrthodonticsCategory));
 
@@ -175,67 +173,46 @@ export class OrthodonticsService {
     const today = dayjs().format("YYYY-MM-DD");
 
     const visitId = await this.prisma.$transaction(async (tx) => {
-      const open = await tx.patientVisit.findFirst({
-        where: {
-          patientId: existing.patientId,
-          visitDate: today,
-          status: { in: OPEN_VISIT_STATUSES },
-        },
-        orderBy: { id: "desc" },
+      const visit = await ensureSameDayVisit(tx, {
+        patientId: existing.patientId,
+        visitDate: today,
+        startTime: dayjs().format("HH:mm"),
+        endTime: dayjs().add(30, "minute").format("HH:mm"),
+        kind: "return",
+        status: "booked",
+        doctor: existing.doctor,
+        remark: ORTHO_VISIT_REMARK,
+        source: "orthodontics",
+        arrivedAt: new Date(),
       });
-      if (open) {
-        const linked = await tx.appointment.findUnique({
-          where: { visitId: open.id },
+      if (visit.arrivedAt == null && visit.status !== "completed") {
+        await tx.patientVisit.update({
+          where: { id: visit.id },
+          data: { arrivedAt: new Date() },
         });
-        if (!linked) {
-          await tx.appointment.create({
-            data: {
-              patientId: existing.patientId,
-              visitId: open.id,
-              visitDate: open.visitDate,
-              startTime: open.startTime,
-              endTime: open.endTime,
-              kind: open.kind,
-              status: "booked",
-              doctor: open.doctor,
-              remark: open.remark,
-              items: open.items,
-              source: "orthodontics",
-              createdById: open.createdById,
-            },
-          });
-        }
-        return open.id;
       }
-      const created = await tx.patientVisit.create({
-        data: {
-          patientId: existing.patientId,
-          visitDate: today,
-          startTime: dayjs().format("HH:mm"),
-          endTime: dayjs().add(30, "minute").format("HH:mm"),
-          kind: "return",
-          status: "booked",
-          doctor: existing.doctor,
-          remark: ORTHO_VISIT_REMARK,
-        },
+      const linked = await tx.appointment.findUnique({
+        where: { visitId: visit.id },
       });
-      await tx.appointment.create({
-        data: {
-          patientId: existing.patientId,
-          visitId: created.id,
-          visitDate: created.visitDate,
-          startTime: created.startTime,
-          endTime: created.endTime,
-          kind: created.kind,
-          status: "booked",
-          doctor: created.doctor,
-          remark: created.remark,
-          items: created.items,
-          source: "orthodontics",
-          createdById: created.createdById,
-        },
-      });
-      return created.id;
+      if (!linked) {
+        await tx.appointment.create({
+          data: {
+            patientId: existing.patientId,
+            visitId: visit.id,
+            visitDate: visit.visitDate,
+            startTime: visit.startTime,
+            endTime: visit.endTime,
+            kind: visit.kind,
+            status: visit.status === "completed" ? "completed" : "booked",
+            doctor: visit.doctor,
+            remark: visit.remark,
+            items: visit.items,
+            source: "orthodontics",
+            createdById: visit.createdById,
+          },
+        });
+      }
+      return visit.id;
     });
 
     const lastVisitDate =

@@ -9,6 +9,11 @@ import dayjs from "dayjs";
 import { PrismaService } from "../../prisma/prisma.service";
 import { PermissionsService } from "../../common/permissions/permissions.service";
 import {
+  assertNoOccupyingAppointment,
+  assertNoSameDayVisit,
+  findSameDayVisit,
+} from "../../common/same-day-clinic";
+import {
   APPOINTMENT_SOURCES,
   DEFAULT_DURATION,
   DURATION_OPTIONS,
@@ -360,22 +365,27 @@ export class AppointmentsService {
       endTime = "";
     }
 
-    const created = await this.prisma.appointment.create({
-      data: {
-        patientId: dto.patientId,
-        visitDate: dto.visitDate,
-        startTime,
-        endTime,
-        kind: dto.kind ?? "return",
-        status: OPEN_STATUS,
-        doctor: dto.doctor ?? "",
-        items: dto.items ?? [],
-        remark: dto.remark ?? "",
-        isPending,
-        pendingReason: isPending ? (dto.pendingReason ?? "patient_time") : "",
-        source: dto.source ?? "manual",
-        createdById: actor.userId,
-      },
+    const created = await this.prisma.$transaction(async (tx) => {
+      await assertNoOccupyingAppointment(tx, dto.patientId, dto.visitDate);
+      const visit = await findSameDayVisit(tx, dto.patientId, dto.visitDate);
+      return tx.appointment.create({
+        data: {
+          patientId: dto.patientId,
+          visitId: visit?.id ?? null,
+          visitDate: dto.visitDate,
+          startTime,
+          endTime,
+          kind: dto.kind ?? "return",
+          status: visit?.status === "completed" ? "completed" : OPEN_STATUS,
+          doctor: dto.doctor ?? "",
+          items: dto.items ?? [],
+          remark: dto.remark ?? "",
+          isPending,
+          pendingReason: isPending ? (dto.pendingReason ?? "patient_time") : "",
+          source: dto.source ?? "manual",
+          createdById: actor.userId,
+        },
+      });
     });
     return { id: created.id };
   }
@@ -436,6 +446,10 @@ export class AppointmentsService {
     // 有 visitId 就回写开放中的就诊医生和日期时间；
     // 已完成/已取消的就诊是历史事实，不回写。
     await this.prisma.$transaction(async (tx) => {
+      await assertNoOccupyingAppointment(tx, patientId, visitDate, id);
+      if (existing.visitId != null && visitDate !== existing.visitDate) {
+        await assertNoSameDayVisit(tx, patientId, visitDate, existing.visitId);
+      }
       await tx.appointment.update({
         where: { id },
         data: {
@@ -500,26 +514,48 @@ export class AppointmentsService {
       throw new BadRequestException("只有预约中的记录可以开始接诊");
     }
     if (appointment.visitId) return { visitId: appointment.visitId };
-    const visit = await this.prisma.patientVisit.create({
-      data: {
-        patientId: appointment.patientId,
-        visitDate: appointment.visitDate,
-        startTime: appointment.startTime,
-        endTime: appointment.endTime,
-        kind: appointment.kind,
-        status: "booked",
-        doctor: appointment.doctor,
-        remark: appointment.remark,
-        items: appointment.items,
-        source: "manual",
-        createdById: appointment.createdById,
-      },
+    const visitId = await this.prisma.$transaction(async (tx) => {
+      const existing = await findSameDayVisit(
+        tx,
+        appointment.patientId,
+        appointment.visitDate,
+      );
+      if (existing) {
+        const linked = await tx.appointment.findUnique({
+          where: { visitId: existing.id },
+          select: { id: true },
+        });
+        if (linked && linked.id !== id) {
+          throw new BadRequestException("该患者当天已有预约");
+        }
+        await tx.appointment.update({
+          where: { id },
+          data: { visitId: existing.id },
+        });
+        return existing.id;
+      }
+      const visit = await tx.patientVisit.create({
+        data: {
+          patientId: appointment.patientId,
+          visitDate: appointment.visitDate,
+          startTime: appointment.startTime,
+          endTime: appointment.endTime,
+          kind: appointment.kind,
+          status: "booked",
+          doctor: appointment.doctor,
+          remark: appointment.remark,
+          items: appointment.items,
+          source: "manual",
+          createdById: appointment.createdById,
+        },
+      });
+      await tx.appointment.update({
+        where: { id },
+        data: { visitId: visit.id },
+      });
+      return visit.id;
     });
-    await this.prisma.appointment.update({
-      where: { id },
-      data: { visitId: visit.id },
-    });
-    return { visitId: visit.id };
+    return { visitId };
   }
 
   async remove(id: number, opts?: { allowPast?: boolean }) {

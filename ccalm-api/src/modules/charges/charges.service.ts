@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
+import { ensureSameDayVisit } from "../../common/same-day-clinic";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
 import {
   chargeItemAmount,
@@ -223,33 +224,17 @@ export class ChargesService {
       });
       const kind = hasInitial ? "return" : "first";
       const now = new Date();
-      const visit = await tx.patientVisit.create({
-        data: {
-          patientId,
-          visitDate,
-          startTime,
-          endTime,
-          kind,
-          status: "completed",
-          doctor,
-          completedAt: now,
-          remark: "由收费创建",
-        },
-      });
-      await tx.appointment.create({
-        data: {
-          patientId,
-          visitId: visit.id,
-          visitDate,
-          startTime,
-          endTime,
-          kind,
-          status: "completed",
-          doctor,
-          remark: "由收费创建",
-          source: "walk_in",
-          completedAt: now,
-        },
+      const visit = await ensureSameDayVisit(tx, {
+        patientId,
+        visitDate,
+        startTime,
+        endTime,
+        kind,
+        status: "completed",
+        doctor,
+        remark: "由收费创建",
+        source: "walk_in",
+        completedAt: now,
       });
       return visit.id;
     }
