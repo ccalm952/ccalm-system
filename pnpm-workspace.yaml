@@ -16,6 +16,10 @@ minimumReleaseAgeExclude:
   - pg-protocol@1.16.0
   - pg@8.23.0
   - sonner@2.0.8
+  - "@fontsource-variable/inter@6.0.3"
+  - "@isaacs/nonrecursive-glob-match@1.1.15"
+  - minimatch@11.0.33
+  - passport-jwt@4.0.2
 
 overrides:
-  minimatch: 11.0.4
+  minimatch: 11.0.33

@@ -270,11 +270,7 @@ export function normalizePlanItems(raw: unknown): PlanItemInput[] {
       const rawLines = Array.isArray(e?.lines) ? e.lines : [];
       const lines = rawLines
         .map((line: unknown) =>
-          normalizePlanLine(
-            line && typeof line === "object"
-              ? (line as Parameters<typeof normalizePlanLine>[0])
-              : {},
-          ),
+          normalizePlanLine(line && typeof line === "object" ? line : {}),
         )
         .filter((line): line is PlanLineInput => line != null);
       return {
