@@ -68,7 +68,7 @@ git checkout -B ${DEPLOY_GIT_BRANCH} FETCH_HEAD
 git reset --hard ${expected_sha}
 if command -v corepack >/dev/null 2>&1; then
   corepack enable >/dev/null 2>&1 || true
-  corepack prepare pnpm@11.21.0 --activate >/dev/null 2>&1 || true
+  corepack prepare pnpm@12.31.0 --activate >/dev/null 2>&1 || true
 fi
 export PATH=\"/root/.local/share/pnpm/bin:\$PATH\"
 new_lock=\"\$(sha256sum pnpm-lock.yaml | awk '{print \$1}')\"
