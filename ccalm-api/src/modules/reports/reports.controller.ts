@@ -9,7 +9,7 @@ import { ReportsService } from "./reports.service";
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
-  /** 营收分析：期间实收/应收汇总、趋势、分布与近期收费单 */
+  /** 营收分析：期间实收/应收汇总、趋势、分布、当前欠费与构成明细 */
   @Get("revenue")
   revenue(@Query() query: RevenueQueryDto) {
     return this.reports.revenue(

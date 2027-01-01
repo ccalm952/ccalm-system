@@ -17,6 +17,7 @@ type PieChartProps = {
   /** 中心标题，默认「合计」 */
   centerLabel?: string;
   className?: string;
+  onItemClick?: (name: string) => void;
 };
 
 const VIEW = 100;
@@ -51,6 +52,7 @@ export function PieChart({
   formatValue,
   centerLabel = "合计",
   className,
+  onItemClick,
 }: PieChartProps) {
   const [active, setActive] = React.useState<number | null>(null);
   const slices = React.useMemo(
@@ -102,6 +104,8 @@ export function PieChart({
               stroke={arcs[0].color}
               strokeOpacity={arcs[0].opacity}
               strokeWidth={OUTER - INNER}
+              className={onItemClick ? "cursor-pointer" : undefined}
+              onClick={() => onItemClick?.(arcs[0].name)}
             />
           ) : (
             arcs.map((arc, index) => (
@@ -119,6 +123,7 @@ export function PieChart({
                 }}
                 onMouseEnter={() => setActive(index)}
                 onMouseLeave={() => setActive(null)}
+                onClick={() => onItemClick?.(arc.name)}
               />
             ))
           )}
@@ -154,6 +159,7 @@ export function PieChart({
               )}
               onMouseEnter={() => setActive(index)}
               onMouseLeave={() => setActive(null)}
+              onClick={() => onItemClick?.(slice.name)}
             >
               <div className="flex w-full items-center gap-2 text-sm">
                 <span

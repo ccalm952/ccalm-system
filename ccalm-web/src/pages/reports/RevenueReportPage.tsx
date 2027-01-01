@@ -9,7 +9,6 @@ import { LineChart } from "@/components/reports/line-chart";
 import { PieChart } from "@/components/reports/pie-chart";
 import { DateRangePickerField } from "@/components/date-range-picker-field";
 import { Button } from "@/components/ui/button";
-import { StatusText } from "@/components/ui/status-text";
 import {
   Card,
   CardContent,
@@ -17,6 +16,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Empty,
   EmptyDescription,
@@ -39,15 +45,16 @@ import { api, type ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/charges/charge-calc";
 import { errorMessage } from "@/lib/errorMessage";
 import type {
+  RevenueDistributionKey,
   RevenueDistributionRow,
   RevenueGranularity,
+  RevenueReceivableDetail,
+  RevenueReceivedDetail,
   RevenueReport,
 } from "@/lib/reports/revenue";
 import { cn } from "cn";
 
 type RangeValue = { from: string; to: string };
-
-type DistributionKey = "doctor" | "method" | "category" | "feeItem";
 
 type Metric = "received" | "receivable";
 
@@ -60,7 +67,7 @@ const GRANULARITIES: { value: RevenueGranularity; label: string }[] = [
 ];
 
 const DISTRIBUTIONS: {
-  value: DistributionKey;
+  value: RevenueDistributionKey;
   label: string;
   hint: string;
 }[] = [
@@ -93,17 +100,14 @@ function metricValue(row: RevenueDistributionRow, metric: Metric): number {
   return metric === "received" ? row.received : row.receivable;
 }
 
-/** 饼图最多展示 6 项，其余合并为「其他」 */
-function pieSlices(rows: RevenueDistributionRow[], metric: Metric) {
-  const values = rows
+function distributionRows(
+  rows: RevenueDistributionRow[],
+  metric: Metric,
+): { name: string; value: number }[] {
+  return rows
     .map((row) => ({ name: row.name, value: metricValue(row, metric) }))
     .filter((item) => item.value > 0)
     .sort((a, b) => b.value - a.value);
-  if (values.length <= 7) return values;
-  const head = values.slice(0, 6);
-  const rest = values.slice(6);
-  const restValue = rest.reduce((sum, item) => sum + item.value, 0);
-  return [...head, { name: `其他（${rest.length}项）`, value: restValue }];
 }
 
 function csvCell(value: string | number): string {
@@ -151,17 +155,22 @@ function granularityLabel(granularity: RevenueGranularity): string {
   return granularity === "day" ? "日" : granularity === "week" ? "周" : "月";
 }
 
+function patientChargesHref(patientId: number): string {
+  return `${ROUTES.patients.detail(patientId)}?tab=charges`;
+}
+
 export function RevenueReportPage() {
   const [range, setRange] = React.useState<RangeValue>(monthRange);
   const [granularity, setGranularity] =
     React.useState<RevenueGranularity>("day");
   const [tab, setTab] = React.useState<TabKey>("overview");
   const [distribution, setDistribution] =
-    React.useState<DistributionKey>("doctor");
+    React.useState<RevenueDistributionKey>("doctor");
   const [metric, setMetric] = React.useState<Metric>("received");
   const [data, setData] = React.useState<RevenueReport | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [forbidden, setForbidden] = React.useState(false);
+  const [drilldownName, setDrilldownName] = React.useState<string | null>(null);
   const requestRef = React.useRef(0);
 
   const load = React.useCallback(async () => {
@@ -224,8 +233,24 @@ export function RevenueReportPage() {
   const trendEmpty =
     trend.length === 0 ||
     trend.every((point) => point.received === 0 && point.receivable === 0);
-  const distributionRows = data?.distributions[distribution] ?? [];
-  const slices = pieSlices(distributionRows, metric);
+  const compositionRows = distributionRows(
+    data?.distributions[distribution] ?? [],
+    metric,
+  );
+  const receivedDetails =
+    drilldownName && data
+      ? [...(data.details.received[distribution][drilldownName] ?? [])].sort(
+          (a, b) =>
+            b.paidAt.localeCompare(a.paidAt) || b.paymentId - a.paymentId,
+        )
+      : [];
+  const receivableDetails =
+    drilldownName && data
+      ? [...(data.details.receivable[distribution][drilldownName] ?? [])].sort(
+          (a, b) =>
+            b.chargeDate.localeCompare(a.chargeDate) || b.orderId - a.orderId,
+        )
+      : [];
 
   const statsSeries = [
     {
@@ -371,21 +396,43 @@ export function RevenueReportPage() {
               loading={loading && !data}
             />
             <SummaryCard
-              label="应收总额"
-              value={data?.summary.receivable}
-              hint={data ? `${data.summary.orderCount}张收费单` : undefined}
+              label="本期收款"
+              value={data?.summary.periodCollected}
+              hint="期间开单、期间收到"
               loading={loading && !data}
             />
             <SummaryCard
-              label="欠费金额"
+              label="收欠费"
+              value={data?.summary.priorCollected}
+              hint="往期开单、期间补收"
+              loading={loading && !data}
+            />
+            <SummaryCard
+              label="应收总额"
+              value={data?.summary.receivable}
+              hint={data ? `${data.summary.orderCount} 张收费单` : undefined}
+              loading={loading && !data}
+            />
+            <SummaryCard
+              label="期间欠费"
               value={data?.summary.outstanding}
               hint="期间开单未收部分"
               loading={loading && !data}
             />
             <SummaryCard
+              label="当前欠费"
+              value={data?.summary.clinicOutstanding}
+              hint={
+                data
+                  ? `${data.summary.owingPatientCount} 位患者 · ${data.summary.owingOrderCount} 张收费单`
+                  : undefined
+              }
+              loading={loading && !data}
+            />
+            <SummaryCard
               label="客单价"
               value={data?.summary.averageTicket}
-              hint={data ? `${data.summary.patientCount}位患者` : undefined}
+              hint={data ? `${data.summary.patientCount} 位患者` : undefined}
               loading={loading && !data}
             />
           </div>
@@ -400,12 +447,15 @@ export function RevenueReportPage() {
                       ?.hint
                   }
                   ，{metric === "received" ? "按实收金额" : "按开单应收金额"}
-                  占比
+                  。点击一行可查看对应收费单
                 </CardDescription>
               </div>
               <Tabs
                 value={metric}
-                onValueChange={(value) => setMetric(value as Metric)}
+                onValueChange={(value) => {
+                  setMetric(value as Metric);
+                  setDrilldownName(null);
+                }}
               >
                 <TabsList>
                   {METRICS.filter(
@@ -423,9 +473,10 @@ export function RevenueReportPage() {
               <Tabs
                 value={distribution}
                 onValueChange={(value) => {
-                  const next = value as DistributionKey;
+                  const next = value as RevenueDistributionKey;
                   setDistribution(next);
                   if (next === "doctor") setMetric("received");
+                  setDrilldownName(null);
                 }}
               >
                 <TabsList>
@@ -439,7 +490,7 @@ export function RevenueReportPage() {
 
               {!data ? (
                 <Skeleton className="h-56 w-full" />
-              ) : slices.length === 0 ? (
+              ) : compositionRows.length === 0 ? (
                 <Empty className="h-56">
                   <EmptyHeader>
                     <EmptyTitle>暂无数据</EmptyTitle>
@@ -450,28 +501,34 @@ export function RevenueReportPage() {
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <PieChart data={slices} formatValue={formatMoney} />
+                <PieChart
+                  data={compositionRows}
+                  formatValue={formatMoney}
+                  onItemClick={setDrilldownName}
+                />
               )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-col gap-1">
-              <CardTitle>期间收费单</CardTitle>
-              <CardDescription>按开单日期倒序，最多展示 20 张</CardDescription>
+              <CardTitle>当前欠费</CardTitle>
+              <CardDescription>
+                截至今日尚未结清的收费单，按账龄从长到短排列
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {!data ? (
                 <Skeleton className="h-40 w-full" />
-              ) : data.recentOrders.length === 0 ? (
+              ) : data.owingOrders.length === 0 ? (
                 <Empty className="h-40">
                   <EmptyHeader>
-                    <EmptyTitle>暂无收费单</EmptyTitle>
-                    <EmptyDescription>该区间没有收费记录</EmptyDescription>
+                    <EmptyTitle>暂无欠费</EmptyTitle>
+                    <EmptyDescription>当前没有未结清的收费单</EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <ScrollArea className="w-full">
+                <ScrollArea className="w-full" scrollbars="both">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -479,24 +536,29 @@ export function RevenueReportPage() {
                         <TableHead>患者</TableHead>
                         <TableHead>收费项目</TableHead>
                         <TableHead className="text-right">应收</TableHead>
-                        <TableHead className="text-right">实收</TableHead>
+                        <TableHead className="text-right">已收</TableHead>
                         <TableHead className="text-right">欠费</TableHead>
-                        <TableHead className="text-right">状态</TableHead>
+                        <TableHead className="text-right">账龄（天）</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {data.recentOrders.map((order) => (
+                      {data.owingOrders.map((order) => (
                         <TableRow key={order.id}>
-                          <TableCell className="whitespace-nowrap tabular-nums">
+                          <TableCell className="tabular-nums">
                             {order.chargeDate}
                           </TableCell>
                           <TableCell className="max-w-40 truncate">
-                            <Link
-                              to={ROUTES.patients.detail(order.patientId)}
-                              className="hover:underline"
+                            <Button
+                              variant="link"
+                              nativeButton={false}
+                              render={
+                                <Link
+                                  to={patientChargesHref(order.patientId)}
+                                />
+                              }
                             >
                               {order.patientName}
-                            </Link>
+                            </Button>
                           </TableCell>
                           <TableCell
                             className="max-w-64 truncate"
@@ -510,20 +572,11 @@ export function RevenueReportPage() {
                           <TableCell className="text-right tabular-nums">
                             {formatMoney(order.paid)}
                           </TableCell>
-                          <TableCell
-                            className={cn(
-                              "text-right tabular-nums",
-                              order.owed > 0 && "text-destructive",
-                            )}
-                          >
-                            {order.owed > 0 ? formatMoney(order.owed) : "—"}
+                          <TableCell className="text-right text-destructive tabular-nums">
+                            {formatMoney(order.owed)}
                           </TableCell>
-                          <TableCell className="text-right">
-                            {order.state === "settled" ? (
-                              <StatusText tone="primary">已结清</StatusText>
-                            ) : (
-                              <StatusText tone="danger">欠费</StatusText>
-                            )}
+                          <TableCell className="text-right tabular-nums">
+                            {order.agingDays}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -638,7 +691,162 @@ export function RevenueReportPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={drilldownName != null}
+        onOpenChange={(open) => {
+          if (!open) setDrilldownName(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>
+              {drilldownName} ·{" "}
+              {metric === "received" ? "实收明细" : "应收明细"}
+            </DialogTitle>
+            <DialogDescription>
+              {metric === "received"
+                ? "期间收费明细，含往期开单在本期补收的金额"
+                : "期间开单中对应项目的应收明细"}
+            </DialogDescription>
+          </DialogHeader>
+          {metric === "received" ? (
+            <ReceivedDetailTable rows={receivedDetails} />
+          ) : (
+            <ReceivableDetailTable rows={receivableDetails} />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function ReceivedDetailTable({ rows }: { rows: RevenueReceivedDetail[] }) {
+  if (rows.length === 0) {
+    return (
+      <Empty className="h-40">
+        <EmptyHeader>
+          <EmptyTitle>暂无明细</EmptyTitle>
+          <EmptyDescription>这一项没有对应的收费记录</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <ScrollArea className="max-h-[60vh] w-full" scrollbars="both">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>收费日期</TableHead>
+            <TableHead>患者</TableHead>
+            <TableHead>收费项目</TableHead>
+            <TableHead>收费医生</TableHead>
+            <TableHead>收费方式</TableHead>
+            <TableHead>类型</TableHead>
+            <TableHead className="text-right">实收</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow
+              key={`${row.paymentId}-${row.amount}-${row.items.join()}`}
+            >
+              <TableCell className="tabular-nums">{row.paidAt}</TableCell>
+              <TableCell className="max-w-32 truncate">
+                <Button
+                  variant="link"
+                  nativeButton={false}
+                  render={<Link to={patientChargesHref(row.patientId)} />}
+                >
+                  {row.patientName}
+                </Button>
+              </TableCell>
+              <TableCell
+                className="max-w-48 truncate"
+                title={row.items.join("，")}
+              >
+                {row.items.join("，") || "—"}
+              </TableCell>
+              <TableCell>{row.doctor || "未指定"}</TableCell>
+              <TableCell>{row.method || "未指定"}</TableCell>
+              <TableCell>
+                {row.collection === "prior" ? "收欠费" : "本期收款"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(row.amount)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <ScrollBar orientation="horizontal" />
+    </ScrollArea>
+  );
+}
+
+function ReceivableDetailTable({ rows }: { rows: RevenueReceivableDetail[] }) {
+  if (rows.length === 0) {
+    return (
+      <Empty className="h-40">
+        <EmptyHeader>
+          <EmptyTitle>暂无明细</EmptyTitle>
+          <EmptyDescription>这一项没有对应的开单记录</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <ScrollArea className="max-h-[60vh] w-full" scrollbars="both">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>开单日期</TableHead>
+            <TableHead>患者</TableHead>
+            <TableHead>收费项目</TableHead>
+            <TableHead className="text-right">应收</TableHead>
+            <TableHead className="text-right">已收</TableHead>
+            <TableHead className="text-right">欠费</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, index) => (
+            <TableRow key={`${row.orderId}-${row.amount}-${index}`}>
+              <TableCell className="tabular-nums">{row.chargeDate}</TableCell>
+              <TableCell className="max-w-32 truncate">
+                <Button
+                  variant="link"
+                  nativeButton={false}
+                  render={<Link to={patientChargesHref(row.patientId)} />}
+                >
+                  {row.patientName}
+                </Button>
+              </TableCell>
+              <TableCell
+                className="max-w-48 truncate"
+                title={row.items.join("，")}
+              >
+                {row.items.join("，") || "—"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(row.amount)}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatMoney(row.paid)}
+              </TableCell>
+              <TableCell
+                className={cn(
+                  "text-right tabular-nums",
+                  row.owed > 0 && "text-destructive",
+                )}
+              >
+                {row.owed > 0 ? formatMoney(row.owed) : "—"}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <ScrollBar orientation="horizontal" />
+    </ScrollArea>
   );
 }
 
