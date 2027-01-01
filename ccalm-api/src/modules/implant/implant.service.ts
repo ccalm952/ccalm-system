@@ -8,6 +8,7 @@ import dayjs from "dayjs";
 import type { Prisma } from "@prisma/client";
 
 import { PrismaService } from "../../prisma/prisma.service";
+import { ensureSameDayVisit } from "../../common/same-day-clinic";
 import {
   findOrCreatePatient,
   normalizePatientIdentity,
@@ -207,92 +208,59 @@ export class ImplantService {
     params: { patientId: number; visitDate: string; doctor: string },
   ) {
     const { patientId, visitDate, doctor } = params;
-    const open = await tx.patientVisit.findFirst({
-      where: {
-        patientId,
-        visitDate,
-        status: { in: OPEN_VISIT_STATUSES },
-      },
-      orderBy: { id: "desc" },
+    const startTime = dayjs().format("HH:mm");
+    const endTime = dayjs().add(30, "minute").format("HH:mm");
+    const visit = await ensureSameDayVisit(tx, {
+      patientId,
+      visitDate,
+      startTime,
+      endTime,
+      kind: "return",
+      status: "booked",
+      doctor,
+      remark: IMPLANT_VISIT_REMARK,
+      source: "implant",
     });
-
-    if (open) {
-      const startTime = open.startTime || dayjs().format("HH:mm");
-      const endTime = open.endTime || dayjs().add(30, "minute").format("HH:mm");
-      const patch: {
-        startTime?: string;
-        endTime?: string;
-        doctor?: string;
-      } = {};
-      if (!open.startTime) {
-        patch.startTime = startTime;
-        patch.endTime = endTime;
-      }
-      if (doctor && !open.doctor?.trim()) patch.doctor = doctor;
-      if (Object.keys(patch).length) {
-        await tx.patientVisit.update({
-          where: { id: open.id },
-          data: patch,
-        });
-      }
-      const linked = await tx.appointment.findUnique({
-        where: { visitId: open.id },
-      });
-      if (!linked) {
-        await tx.appointment.create({
-          data: {
-            patientId,
-            visitId: open.id,
-            visitDate: open.visitDate,
-            startTime,
-            endTime,
-            kind: open.kind,
-            status: "booked",
-            doctor: doctor || open.doctor,
-            remark: open.remark,
-            source: "implant",
-          },
-        });
-      } else if (doctor && !linked.doctor?.trim()) {
-        await tx.appointment.update({
-          where: { id: linked.id },
-          data: { doctor },
-        });
-      }
-      return;
+    const patch: {
+      startTime?: string;
+      endTime?: string;
+      doctor?: string;
+    } = {};
+    if (!visit.startTime) {
+      patch.startTime = startTime;
+      patch.endTime = visit.endTime || endTime;
     }
-
-    const completed = await tx.patientVisit.count({
-      where: { patientId, visitDate, status: "completed" },
+    if (doctor && !visit.doctor?.trim()) patch.doctor = doctor;
+    if (Object.keys(patch).length) {
+      await tx.patientVisit.update({
+        where: { id: visit.id },
+        data: patch,
+      });
+    }
+    const linked = await tx.appointment.findUnique({
+      where: { visitId: visit.id },
     });
-    if (completed > 0) return;
-
-    const created = await tx.patientVisit.create({
-      data: {
-        patientId,
-        visitDate,
-        startTime: dayjs().format("HH:mm"),
-        endTime: dayjs().add(30, "minute").format("HH:mm"),
-        kind: "return",
-        status: "booked",
-        doctor,
-        remark: IMPLANT_VISIT_REMARK,
-      },
-    });
-    await tx.appointment.create({
-      data: {
-        patientId,
-        visitId: created.id,
-        visitDate: created.visitDate,
-        startTime: created.startTime,
-        endTime: created.endTime,
-        kind: created.kind,
-        status: "booked",
-        doctor: created.doctor,
-        remark: created.remark,
-        source: "implant",
-      },
-    });
+    if (!linked) {
+      await tx.appointment.create({
+        data: {
+          patientId,
+          visitId: visit.id,
+          visitDate: visit.visitDate,
+          startTime: visit.startTime || startTime,
+          endTime: visit.endTime || endTime,
+          kind: visit.kind,
+          status: visit.status === "completed" ? "completed" : "booked",
+          doctor: doctor || visit.doctor,
+          remark: visit.remark,
+          source: "implant",
+        },
+      });
+    } else if (doctor && !linked.doctor?.trim()) {
+      await tx.appointment.update({
+        where: { id: linked.id },
+        data: { doctor },
+      });
+    }
   }
 
   /** 已种的牙位从该患者的待种植里去掉，全部种完的待种植记录删除 */

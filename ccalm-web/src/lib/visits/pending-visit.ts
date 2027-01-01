@@ -23,3 +23,14 @@ export function pickPendingVisitId(
     .sort((a, b) => b.id - a.id);
   return pending[0]?.id ?? null;
 }
+
+/** 当天已有就诊时，新建病历挂到这一条，避免再新建就诊 */
+export function pickSameDayVisitId(
+  visits: Pick<PendingVisitLike, "id" | "visitDate">[],
+  visitDate: string,
+): number | null {
+  const sameDay = visits
+    .filter((v) => v.visitDate === visitDate)
+    .sort((a, b) => b.id - a.id);
+  return sameDay[0]?.id ?? null;
+}

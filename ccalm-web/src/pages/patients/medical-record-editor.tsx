@@ -61,7 +61,14 @@ import {
 } from "@/lib/medical-records/record-types";
 import { formatStaffNames } from "@/lib/staff-names";
 import { useAuth } from "@/lib/use-auth";
-import { pickPendingVisitId } from "@/lib/visits/pending-visit";
+import {
+  findSameDayRecord,
+  SAME_DAY_RECORD_MESSAGE,
+} from "@/lib/medical-records/same-day-record";
+import {
+  pickPendingVisitId,
+  pickSameDayVisitId,
+} from "@/lib/visits/pending-visit";
 import {
   ORTHO_VISIT_REMARK,
   visitKindLabel,
@@ -132,8 +139,11 @@ function defaultVisitLink(
   if (initialVisitId != null && visits.some((v) => v.id === initialVisitId)) {
     return String(initialVisitId);
   }
-  const pending = pickPendingVisitId(visits, dayjs().format("YYYY-MM-DD"));
-  return pending == null ? NEW_VISIT : String(pending);
+  const today = dayjs().format("YYYY-MM-DD");
+  const pending = pickPendingVisitId(visits, today);
+  if (pending != null) return String(pending);
+  const sameDay = pickSameDayVisitId(visits, today);
+  return sameDay == null ? NEW_VISIT : String(sameDay);
 }
 
 function toForm(
@@ -200,6 +210,7 @@ export function MedicalRecordEditor({
   record,
   plan: fixedPlan,
   visits,
+  records,
   initialVisitId = null,
   courses,
   onCancel,
@@ -209,6 +220,7 @@ export function MedicalRecordEditor({
   record: MedicalRecord | null;
   plan: ReturnPlan | null;
   visits: PatientVisit[];
+  records: Pick<MedicalRecord, "id" | "visitDate">[];
   /** 新建病历时默认挂到的就诊（工作台「待写病历」入口） */
   initialVisitId?: number | null;
   courses?: MedicalRecord[];
@@ -432,6 +444,11 @@ export function MedicalRecordEditor({
   async function save() {
     if (!form.doctor.trim()) {
       toast.error("请选择医生");
+      return;
+    }
+    const saveDate = visitLocked ? linkedVisit.visitDate : form.visitDate;
+    if (findSameDayRecord(records, saveDate, record?.id)) {
+      toast.error(SAME_DAY_RECORD_MESSAGE);
       return;
     }
     const treatment = cleanTreatmentEntries(form.treatment);

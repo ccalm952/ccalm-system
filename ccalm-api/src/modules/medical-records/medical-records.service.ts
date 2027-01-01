@@ -7,6 +7,12 @@ import {
 import type { MedicalRecord, Prisma } from "@prisma/client";
 
 import { PrismaService } from "../../prisma/prisma.service";
+import {
+  assertNoOccupyingAppointment,
+  assertNoSameDayRecord,
+  assertNoSameDayVisit,
+  ensureSameDayVisit,
+} from "../../common/same-day-clinic";
 import { fromMinutes, toMinutes } from "../appointments/appointment-options";
 import { labCaseTeethMatch } from "../lab-cases/lab-case-teeth";
 import {
@@ -172,46 +178,18 @@ export class MedicalRecordsService {
     doctor: string,
   ): Promise<number> {
     if (dto.createVisit) {
-      // 同一天已有「已预约 / 已到店、还没写病历」的就诊就复用它，避免正畸点过「就诊」后又多出一条
-      const openVisit = await tx.patientVisit.findFirst({
-        where: {
-          patientId: dto.patientId,
-          visitDate: dto.visitDate,
-          status: { in: OPEN_VISIT_STATUSES },
-          medicalRecords: { none: {} },
-        },
-        orderBy: { id: "desc" },
-      });
-      if (openVisit) return openVisit.id;
-      const visit = await tx.patientVisit.create({
-        data: {
-          patientId: dto.patientId,
-          visitDate: dto.visitDate,
-          startTime: dto.visitTime ?? "",
-          endTime: dto.visitTime
-            ? fromMinutes(toMinutes(dto.visitTime) + 30)
-            : "",
-          kind: visitKindForRecordType(dto.type),
-          status: "completed",
-          doctor,
-          completedAt: new Date(),
-          remark: RECORD_VISIT_REMARK,
-        },
-      });
-      await tx.appointment.create({
-        data: {
-          patientId: dto.patientId,
-          visitId: visit.id,
-          visitDate: visit.visitDate,
-          startTime: visit.startTime,
-          endTime: visit.endTime,
-          kind: visit.kind,
-          status: "completed",
-          doctor,
-          remark: visit.remark,
-          source: "walk_in",
-          completedAt: new Date(),
-        },
+      const startTime = dto.visitTime ?? "";
+      const visit = await ensureSameDayVisit(tx, {
+        patientId: dto.patientId,
+        visitDate: dto.visitDate,
+        startTime,
+        endTime: startTime ? fromMinutes(toMinutes(startTime) + 30) : "",
+        kind: visitKindForRecordType(dto.type),
+        status: "completed",
+        doctor,
+        remark: RECORD_VISIT_REMARK,
+        source: "walk_in",
+        completedAt: new Date(),
       });
       return visit.id;
     }
@@ -284,10 +262,25 @@ export class MedicalRecordsService {
   ) {
     const visit = await tx.patientVisit.findUniqueOrThrow({
       where: { id: visitId },
-      select: { visitDate: true, startTime: true, endTime: true },
+      select: {
+        patientId: true,
+        visitDate: true,
+        startTime: true,
+        endTime: true,
+        appointment: { select: { id: true } },
+      },
     });
     const visitTime = nextTime ?? visit.startTime;
     if (visit.visitDate === visitDate && visit.startTime === visitTime) return;
+    if (visit.visitDate !== visitDate) {
+      await assertNoSameDayVisit(tx, visit.patientId, visitDate, visitId);
+      await assertNoOccupyingAppointment(
+        tx,
+        visit.patientId,
+        visitDate,
+        visit.appointment?.id,
+      );
+    }
     const duration =
       visit.startTime && visit.endTime
         ? toMinutes(visit.endTime) - toMinutes(visit.startTime)
@@ -749,6 +742,7 @@ export class MedicalRecordsService {
         data.doctor,
         data.visitTime,
       );
+      await assertNoSameDayRecord(tx, dto.patientId, when.visitDate);
       await this.syncOrthodontics(tx, dto.patientId, dto.type, when.visitDate);
       const created = await tx.medicalRecord.create({
         data: { patientId: dto.patientId, visitId, ...data, ...when },
@@ -818,6 +812,7 @@ export class MedicalRecordsService {
         data.doctor,
         data.visitTime,
       );
+      await assertNoSameDayRecord(tx, dto.patientId, when.visitDate, id);
       await this.syncOrthodontics(tx, dto.patientId, dto.type, when.visitDate);
       const updated = await tx.medicalRecord.update({
         where: { id },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { pickPendingVisitId } from "./pending-visit";
+import { pickPendingVisitId, pickSameDayVisitId } from "./pending-visit";
 
 const TODAY = "2026-11-14";
 
@@ -47,5 +47,19 @@ describe("pickPendingVisitId", () => {
 
   it("没有可用就诊时返回 null", () => {
     expect(pickPendingVisitId([], TODAY)).toBeNull();
+  });
+});
+
+describe("pickSameDayVisitId", () => {
+  it("当天已完成的就诊也会挂上", () => {
+    expect(
+      pickSameDayVisitId([visit({ id: 4, status: "completed" })], TODAY),
+    ).toBe(4);
+  });
+
+  it("没有当天就诊时返回 null", () => {
+    expect(
+      pickSameDayVisitId([visit({ visitDate: "2026-11-13" })], TODAY),
+    ).toBeNull();
   });
 });
