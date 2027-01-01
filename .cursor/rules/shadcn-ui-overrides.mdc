@@ -45,6 +45,7 @@ npx shadcn@latest diff <组件名>   # 有 diff 再 overwrite
 | `select.tsx` | `SelectTrigger` | 不渲染右侧下箭头 |
 | `select.tsx` | `SelectContent` | 去掉 `min-w-36`，面板与触发器等宽 |
 | `select.tsx` | `SelectItem` | 不渲染右侧打钩；左内边距 `pl-[13px]`、右内边距 `pr-[13px]`，在 `SelectGroup` 内为 `pl-[9px]` / `pr-[9px]`（非 `pl-2` / `pr-8`），文字左缘对齐触发器边框+`px-3` |
+| `popover.tsx` | `PopoverContent` | 额外转发 Positioner 的 `anchor`、`collisionPadding` |
 
 ## 已删除的 registry 组件
 

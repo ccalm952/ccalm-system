@@ -23,6 +23,25 @@ type ToothPalmerMarkProps = {
   className?: string;
 };
 
+const TOOTH_POPOVER_INSET = 8;
+
+function readToothPopoverBox(inset: number) {
+  const scrollbar = Math.max(
+    0,
+    window.innerWidth - document.documentElement.clientWidth,
+  );
+  return {
+    collisionPadding: {
+      top: inset,
+      bottom: inset,
+      left: inset,
+      right: inset + scrollbar,
+    },
+    maxWidth: document.documentElement.clientWidth,
+    narrow: window.innerWidth < 768,
+  };
+}
+
 /** 图：十字象限 Palmer 标记；宽度按牙位文字动态测量，高度由字体和 padding 自然决定 */
 export function ToothPalmerMark({ fdis, className }: ToothPalmerMarkProps) {
   const g = groupPalmerLabels(fdis);
@@ -137,10 +156,7 @@ function ToothRow({
 }) {
   return (
     <div
-      className={cn(
-        "flex gap-0.5 sm:gap-1",
-        alignEnd ? "justify-end" : "justify-start",
-      )}
+      className={cn("flex gap-1", alignEnd ? "justify-end" : "justify-start")}
     >
       {fdis.map((n) => (
         <ToothCell
@@ -206,7 +222,7 @@ function QuadrantBlock({
     </div>
   );
   const permanentMobile = deciduousFirst ? (
-    <div className="flex flex-col gap-0.5 sm:hidden">
+    <div className="flex flex-col gap-1 sm:hidden">
       <ToothRow
         fdis={posterior}
         selected={selected}
@@ -223,7 +239,7 @@ function QuadrantBlock({
       />
     </div>
   ) : (
-    <div className="flex flex-col gap-0.5 sm:hidden">
+    <div className="flex flex-col gap-1 sm:hidden">
       <ToothRow
         fdis={anterior}
         selected={selected}
@@ -242,7 +258,7 @@ function QuadrantBlock({
   );
 
   return (
-    <div className="flex flex-col gap-0.5 sm:gap-1">
+    <div className="flex flex-col gap-1">
       {deciduousFirst ? (
         <>
           {deciduousRow}
@@ -294,15 +310,15 @@ export function ToothChartPanel({
   }
 
   const shortcuts: { label: string; nums: number[] }[] = [
-    { label: "上口-乳", nums: shortcutDeciduous("upper") },
-    { label: "下口-乳", nums: shortcutDeciduous("lower") },
-    { label: "上口-恒", nums: shortcutPermanent("upper") },
-    { label: "下口-恒", nums: shortcutPermanent("lower") },
+    { label: "上乳", nums: shortcutDeciduous("upper") },
+    { label: "下乳", nums: shortcutDeciduous("lower") },
+    { label: "上恒", nums: shortcutPermanent("upper") },
+    { label: "下恒", nums: shortcutPermanent("lower") },
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         {shortcuts.map((s) => (
           <Button
             key={s.label}
@@ -407,6 +423,35 @@ export function ToothPositionField({
     : large
       ? "text-sm"
       : "text-base md:text-sm";
+  const [popoverBox, setPopoverBox] = React.useState(() =>
+    readToothPopoverBox(TOOTH_POPOVER_INSET),
+  );
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const centerAnchor = React.useRef({
+    getBoundingClientRect() {
+      const triggerRect = triggerRef.current?.getBoundingClientRect();
+      const top = triggerRect?.bottom ?? 0;
+      const center = document.documentElement.clientWidth / 2;
+      return {
+        x: center,
+        y: top,
+        top,
+        bottom: top,
+        left: center,
+        right: center,
+        width: 0,
+        height: 0,
+      };
+    },
+  });
+
+  React.useEffect(() => {
+    const update = () =>
+      setPopoverBox(readToothPopoverBox(TOOTH_POPOVER_INSET));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
 
   const body = freeText ? (
     <span className={cn("truncate", textClass)}>{value}</span>
@@ -429,6 +474,7 @@ export function ToothPositionField({
   return (
     <Popover>
       <PopoverTrigger
+        ref={triggerRef}
         render={
           <Button
             type="button"
@@ -447,10 +493,13 @@ export function ToothPositionField({
         {body}
       </PopoverTrigger>
       <PopoverContent
-        align="start"
+        anchor={popoverBox.narrow ? centerAnchor.current : undefined}
+        align={popoverBox.narrow ? "center" : "start"}
         // plain 用于表格单元格，-8 抵消 TableCell 的 px-2
-        alignOffset={plain ? -8 : 0}
-        className="w-auto"
+        alignOffset={popoverBox.narrow ? 0 : plain ? -8 : 0}
+        collisionPadding={popoverBox.narrow ? 0 : popoverBox.collisionPadding}
+        className="w-auto max-sm:px-2"
+        style={{ maxWidth: popoverBox.maxWidth }}
       >
         <ToothChartPanel
           value={fdis}
