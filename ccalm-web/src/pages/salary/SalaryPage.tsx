@@ -55,6 +55,7 @@ import {
   resolveDefaultSalarySheet,
 } from "@/lib/salary/defaults";
 import { fetchLeaveQuotasFromSchedule } from "@/lib/salary/schedule-leave";
+import { applyMonthDoctorShareRatios } from "@/lib/salary/doctor-share-ratios";
 import {
   applyPlantingCountsToSheet,
   fetchPlantingCountsByName,
@@ -153,14 +154,15 @@ async function applyScheduleLeaveQuotas(
   );
 }
 
-/** 排班假期 + 种植配台次数对齐到薪资表输入 */
+/** 排班假期、种植配台次数、当月医生实收比例对齐到薪资表输入 */
 async function syncSalarySheetInputs(
   month: string,
   sheet: SalarySheetData,
 ): Promise<SalarySheetData> {
   const withLeave = await applyScheduleLeaveQuotas(month, sheet);
   const counts = await fetchPlantingCountsByName(month);
-  return applyPlantingCountsToSheet(withLeave, counts);
+  const withPlanting = applyPlantingCountsToSheet(withLeave, counts);
+  return applyMonthDoctorShareRatios(month, withPlanting);
 }
 
 function computeWithCarryover(

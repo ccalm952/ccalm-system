@@ -54,7 +54,6 @@ import {
   NumInput,
   RatePercentInput,
   SalaryOutlineIconButton,
-  SummaryDecimalInput,
 } from "./salary-table-inputs";
 
 type SalarySheetComputed = ReturnType<typeof computeSalarySheet>;
@@ -69,6 +68,11 @@ function sumActualReceiptTotal(computed: SalarySheetComputed): number {
   return round2(
     computed.employees.reduce((sum, row) => sum + row.actualReceipt, 0),
   );
+}
+
+function formatShareRatioPercent(ratio: number): string {
+  if (!Number.isFinite(ratio)) return "0";
+  return String(Math.round(ratio * 10000) / 100);
 }
 
 function deductionTooltip(bonusMode: SalaryEmployeeInput["bonusMode"]): string {
@@ -207,9 +211,10 @@ function SortableEmployeeRow({
       </TableCell>
       <TableCell>{row.deductedBase}</TableCell>
       <TableCell>
-        <SummaryDecimalInput
+        <RatePercentInput
           value={row.shareRatio}
-          onCommit={(shareRatio) => updateEmployee(index, { shareRatio })}
+          decimals={2}
+          onChange={(shareRatio) => updateEmployee(index, { shareRatio })}
         />
       </TableCell>
       <TableCell>{row.actualReceipt}</TableCell>
@@ -277,7 +282,7 @@ function EmployeeDragPreview({ row }: { row: SalaryEmployeeComputed }) {
           <TableCell />
           <TableCell>{row.baseSalary}</TableCell>
           <TableCell>{row.deductedBase}</TableCell>
-          <TableCell>{row.shareRatio}</TableCell>
+          <TableCell>{formatShareRatioPercent(row.shareRatio)}</TableCell>
           <TableCell>{row.actualReceipt}</TableCell>
           <TableCell>{row.bonus}</TableCell>
           <TableCell>{row.plantingCount}</TableCell>
@@ -356,7 +361,7 @@ export function SalaryEmployeeTable({
             <TableHead>扣减(%)</TableHead>
             <TableHead>底薪</TableHead>
             <TableHead>扣假后底薪</TableHead>
-            <TableHead>实收比例</TableHead>
+            <TableHead>实收比例(%)</TableHead>
             <TableHead>实收</TableHead>
             <TableHead>奖金</TableHead>
             <TableHead>种植</TableHead>
@@ -392,7 +397,9 @@ export function SalaryEmployeeTable({
             <TableCell />
             <TableCell />
             <TableCell>{computed.totals.deductedBase}</TableCell>
-            <TableCell>{computed.totals.shareRatio}</TableCell>
+            <TableCell>
+              {formatShareRatioPercent(computed.totals.shareRatio)}
+            </TableCell>
             <TableCell>{actualReceiptTotal}</TableCell>
             <TableCell>{computed.totals.bonus}</TableCell>
             <TableCell />

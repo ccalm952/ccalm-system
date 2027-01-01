@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import dayjs from "dayjs";
 
 import { PrismaService } from "../../prisma/prisma.service";
+import { ReportsService } from "../reports/reports.service";
 
 function assertValidMonth(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) {
@@ -19,7 +20,25 @@ function assertValidMonth(month: string) {
 
 @Injectable()
 export class SalaryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reports: ReportsService,
+  ) {}
+
+  async doctorShares(month: string) {
+    assertValidMonth(month);
+    const from = `${month}-01`;
+    const to = dayjs(from).endOf("month").format("YYYY-MM-DD");
+    const report = await this.reports.revenue(from, to, "month");
+    return {
+      month,
+      received: report.summary.received,
+      doctors: report.distributions.doctor.map((row) => ({
+        name: row.name,
+        received: row.received,
+      })),
+    };
+  }
 
   async listMonths(): Promise<string[]> {
     const rows = await this.prisma.salarySheet.findMany({
