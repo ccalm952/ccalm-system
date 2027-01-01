@@ -13,9 +13,10 @@ function formatSummaryDecimalValue(n: number): string {
   return String(n);
 }
 
-function formatRatePercent(ratio: number): string {
+function formatRatePercent(ratio: number, decimals = 1): string {
   if (!Number.isFinite(ratio)) return "0";
-  const percent = Math.round(ratio * 1000) / 10;
+  const factor = 10 ** decimals;
+  const percent = Math.round(ratio * 100 * factor) / factor;
   return String(percent);
 }
 
@@ -107,16 +108,23 @@ export function NumInput(props: {
 export function RatePercentInput(props: {
   value: number;
   onChange: (ratio: number) => void;
+  decimals?: number;
 }) {
-  const { value, onChange } = props;
-  const [draft, setDraft] = React.useState(() => formatRatePercent(value));
+  const { value, onChange, decimals = 1 } = props;
+  const [draft, setDraft] = React.useState(() =>
+    formatRatePercent(value, decimals),
+  );
   const focusedRef = React.useRef(false);
+  const draftPattern =
+    decimals === 1
+      ? RATE_PERCENT_DRAFT
+      : new RegExp(`^\\d*(\\.\\d{0,${decimals}})?$`);
 
   React.useEffect(() => {
     if (!focusedRef.current) {
-      setDraft(formatRatePercent(value));
+      setDraft(formatRatePercent(value, decimals));
     }
-  }, [value]);
+  }, [value, decimals]);
 
   return (
     <Input
@@ -127,16 +135,17 @@ export function RatePercentInput(props: {
       }}
       onChange={(e) => {
         const next = e.target.value;
-        if (next === "" || RATE_PERCENT_DRAFT.test(next)) {
+        if (next === "" || draftPattern.test(next)) {
           setDraft(next);
         }
       }}
       onBlur={() => {
         focusedRef.current = false;
-        const percent = Math.round((Number(draft) || 0) * 10) / 10;
+        const factor = 10 ** decimals;
+        const percent = Math.round((Number(draft) || 0) * factor) / factor;
         const ratio = percent / 100;
         onChange(ratio);
-        setDraft(formatRatePercent(ratio));
+        setDraft(formatRatePercent(ratio, decimals));
       }}
     />
   );
