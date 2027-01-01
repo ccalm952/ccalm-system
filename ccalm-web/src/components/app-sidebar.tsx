@@ -40,7 +40,7 @@ import { attendanceNavItemsFor } from "@/config/attendance-nav";
 import { implantSubNavItems } from "@/config/implant-nav";
 import { materialsSubNavItems } from "@/config/materials-nav";
 import { orthodonticsNavItem } from "@/config/orthodontics-nav";
-import { patientsNavItem } from "@/config/patients-nav";
+import { patientsSubNavItems } from "@/config/patients-nav";
 import { reportsSubNavItems } from "@/config/reports-nav";
 import { salaryNavItem } from "@/config/salary-nav";
 import { warehouseNavItem } from "@/config/warehouse-nav";
@@ -137,6 +137,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     icon: typeof CalendarCheck2;
     items: { title: string; url: string }[];
   }[] = [
+    { title: "患者", icon: Users, items: patientsSubNavItems },
     {
       title: "考勤",
       icon: CalendarCheck2,
@@ -181,7 +182,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             {[
               { link: workbenchNavItem, icon: LayoutDashboard },
               { link: appointmentsNavItem, icon: CalendarDays },
-              { link: patientsNavItem, icon: Users },
             ].map(({ link, icon: Icon }) => (
               <SidebarMenuItem key={link.url}>
                 <SidebarMenuButton

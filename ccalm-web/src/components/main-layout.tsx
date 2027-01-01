@@ -26,7 +26,7 @@ import { appointmentsNavItem } from "@/config/appointments-nav";
 import { implantSubNavItems } from "@/config/implant-nav";
 import { materialsSubNavItems } from "@/config/materials-nav";
 import { orthodonticsNavItem } from "@/config/orthodontics-nav";
-import { patientsNavItem } from "@/config/patients-nav";
+import { patientsSubNavItems } from "@/config/patients-nav";
 import { reportsSubNavItems } from "@/config/reports-nav";
 import { salaryNavItem } from "@/config/salary-nav";
 import { warehouseNavItem } from "@/config/warehouse-nav";
@@ -66,11 +66,18 @@ export function MainLayout() {
                   </NavigationMenuLink>
                 </NavigationMenuItem>
                 <NavigationMenuItem>
-                  <NavigationMenuLink
-                    render={<Link to={patientsNavItem.url} />}
-                  >
-                    {patientsNavItem.title}
-                  </NavigationMenuLink>
+                  <NavigationMenuTrigger>患者</NavigationMenuTrigger>
+                  <NavigationMenuContent>
+                    {patientsSubNavItems.map((item) => (
+                      <NavigationMenuLink
+                        className="w-62"
+                        key={item.title}
+                        render={<Link to={item.url} />}
+                      >
+                        {item.title}
+                      </NavigationMenuLink>
+                    ))}
+                  </NavigationMenuContent>
                 </NavigationMenuItem>
                 <NavigationMenuItem>
                   <NavigationMenuTrigger>考勤</NavigationMenuTrigger>

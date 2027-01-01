@@ -1,6 +1,6 @@
 import { ROUTES } from "./routes";
 
-export const patientsNavItem = {
-  title: "患者",
-  url: ROUTES.patients.root,
-} as const;
+export const patientsSubNavItems: { title: string; url: string }[] = [
+  { title: "患者", url: ROUTES.patients.root },
+  { title: "随访", url: ROUTES.followUps.root },
+];

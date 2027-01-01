@@ -567,6 +567,15 @@ export function WorkbenchPage() {
                   {LAB_FILTER_LABELS[labStatusFilter]} · 清除筛选
                 </Button>
               ) : null}
+              {tab === "followUpTask" ? (
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link to={ROUTES.followUps.root} />}
+                >
+                  查看全部随访
+                </Button>
+              ) : null}
               <span className="text-muted-foreground">
                 {dayjs(data?.date).format("YYYY-MM-DD")}
               </span>

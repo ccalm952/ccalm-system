@@ -107,6 +107,11 @@ const PatientsPage = lazy(() =>
     default: m.PatientsPage,
   })),
 );
+const FollowUpsPage = lazy(() =>
+  import("./pages/follow-ups/FollowUpsPage").then((m) => ({
+    default: m.FollowUpsPage,
+  })),
+);
 const PatientDetailPage = lazy(() =>
   import("./pages/patients/PatientDetailPage").then((m) => ({
     default: m.PatientDetailPage,
@@ -263,6 +268,8 @@ const router = createBrowserRouter([
               <Route index element={<PatientsPage />} />
               <Route path=":id" element={<PatientDetailPage />} />
             </Route>
+
+            <Route path={ROUTES.followUps.root} element={<FollowUpsPage />} />
 
             <Route path="implant">
               <Route
