@@ -89,7 +89,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install miniprogram dependencies
-        run: npm ci --prefix ccalm-miniprogram
+        run: npm ci --prefix ccalm-miniprogram --registry https://registry.npmjs.org/
 
       - name: Generate Prisma Client
         run: pnpm -C ccalm-api prisma:generate

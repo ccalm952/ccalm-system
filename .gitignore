@@ -8,6 +8,7 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+.deploy-pnpm-install.sha256
 dist
 dist-ssr
 coverage
