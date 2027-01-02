@@ -164,32 +164,6 @@ describe("同一天限制", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("失约预约不占当天名额", async () => {
-    const db = fakeDb({
-      appointments: [
-        {
-          id: 3,
-          patientId: 8,
-          visitId: null,
-          visitDate: "2026-12-01",
-          startTime: "09:00",
-          endTime: "09:30",
-          kind: "return",
-          status: "missed",
-          doctor: "甲",
-          remark: "",
-          items: [],
-          source: "booking",
-          createdById: null,
-          completedAt: null,
-        },
-      ],
-    });
-    await expect(
-      assertNoOccupyingAppointment(db as never, 8, "2026-12-01"),
-    ).resolves.toBeUndefined();
-  });
-
   it("当天已有预约中记录时拒绝再约", async () => {
     const db = fakeDb({
       appointments: [

@@ -12,7 +12,6 @@ export const APPOINTMENT_TONES: Record<string, CardTone> = {
   pending: { label: "待定", bar: "#EC4899", bg: "#FDF2F8" },
   booked: { label: "预约", bar: "#F2B705", bg: "#FFFBEB" },
   completed: { label: "治疗完成", bar: "#17A34A", bg: "#F0FDF4" },
-  missed: { label: "已失约", bar: "#64748B", bg: "#F1F5F9" },
 };
 
 export function toneOf(
@@ -26,9 +25,4 @@ export function toneOf(
 }
 
 /** 图例顺序 */
-export const LEGEND_KEYS = [
-  "pending",
-  "booked",
-  "completed",
-  "missed",
-] as const;
+export const LEGEND_KEYS = ["pending", "booked", "completed"] as const;

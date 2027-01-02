@@ -952,7 +952,7 @@ export function PatientRecordsTab({
                           variant="secondary"
                           onClick={() => toggle(record.id)}
                         >
-                          {isOpen ? "收起" : "展开详情"}
+                          {isOpen ? "收起" : "展开"}
                         </Button>
                         {canViewCharge &&
                         isFirstType(record) &&
@@ -976,6 +976,7 @@ export function PatientRecordsTab({
                                 <Button
                                   type="button"
                                   variant="secondary"
+                                  className="max-md:hidden"
                                   onClick={() => setSyncing(record)}
                                 >
                                   同步计划
@@ -1007,6 +1008,7 @@ export function PatientRecordsTab({
                           <Button
                             type="button"
                             variant="secondary"
+                            className="max-md:hidden"
                             onClick={() =>
                               printInitialMedicalRecord(
                                 patient,

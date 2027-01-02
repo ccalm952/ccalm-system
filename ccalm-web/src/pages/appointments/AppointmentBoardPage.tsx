@@ -26,7 +26,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { ROUTES } from "@/config/routes";
 import { api } from "@/lib/api";
 import { computeBoardBounds } from "@/lib/appointments/bounds";
@@ -101,11 +100,6 @@ function pendingToCard(p: PendingRow): AppointmentCard {
 function statusKey(card: AppointmentCard): string {
   return card.isPending ? "pending" : card.status;
 }
-
-type ReasonState = {
-  card: AppointmentCard;
-  action: "miss";
-} | null;
 
 type ConfirmMove = {
   card: AppointmentCard;
@@ -186,9 +180,6 @@ export function AppointmentBoardPage() {
   const [popoverAnchor, setPopoverAnchor] = React.useState<HTMLElement | null>(
     null,
   );
-  const [reason, setReason] = React.useState<ReasonState>(null);
-  const [reasonOpen, setReasonOpen] = React.useState(false);
-  const [reasonText, setReasonText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [workStartInput, setWorkStartInput] = React.useState("08:30");
@@ -375,20 +366,6 @@ export function AppointmentBoardPage() {
     });
   }
 
-  async function act(card: AppointmentCard, path: string, body?: unknown) {
-    setBusy(true);
-    try {
-      await api("POST", `/appointments/${card.id}/${path}`, body);
-      toast.success("已更新");
-      setPopoverOpen(false);
-      await load();
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function confirmMoveNow() {
     if (!confirmMove) return;
     setBusy(true);
@@ -488,17 +465,6 @@ export function AppointmentBoardPage() {
     } finally {
       setBusy(false);
     }
-  }
-
-  async function submitReason() {
-    if (!reason) return;
-    if (reasonText.trim().length < 2) {
-      toast.error("请填写原因（至少2个字）");
-      return;
-    }
-    await act(reason.card, "miss", { reason: reasonText.trim() });
-    setReasonOpen(false);
-    setReasonText("");
   }
 
   React.useEffect(() => {
@@ -1513,32 +1479,7 @@ export function AppointmentBoardPage() {
                       >
                         改约
                       </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => {
-                          setReasonOpen(true);
-                          setReason({ card: selected, action: "miss" });
-                          setReasonText("");
-                          setPopoverOpen(false);
-                        }}
-                      >
-                        失约
-                      </Button>
                     </>
-                  ) : null}
-                  {selected.status === "missed" ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => {
-                        setEditing(selected);
-                        setPopoverOpen(false);
-                        setDrawerOpen(true);
-                      }}
-                    >
-                      重新预约
-                    </Button>
                   ) : null}
                   {can(me, "appointment.delete") && selected.visitId == null ? (
                     <Button
@@ -1650,44 +1591,6 @@ export function AppointmentBoardPage() {
               onClick={() => void confirmMoveNow()}
             >
               确认修改
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>{" "}
-      {/* 失约/取消原因 */}
-      <Dialog
-        open={reasonOpen}
-        onOpenChange={(open) => {
-          if (!open) setReasonOpen(false);
-        }}
-        onOpenChangeComplete={(open) => {
-          if (!open) setReason(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>登记失约</DialogTitle>
-          </DialogHeader>
-          <Textarea
-            value={reasonText}
-            onChange={(e) => setReasonText(e.target.value)}
-            placeholder="请填写原因（至少2个字）"
-            rows={3}
-          />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setReason(null)}
-            >
-              返回
-            </Button>
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => void submitReason()}
-            >
-              确定
             </Button>
           </DialogFooter>
         </DialogContent>

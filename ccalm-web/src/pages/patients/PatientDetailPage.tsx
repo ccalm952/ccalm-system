@@ -21,8 +21,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/config/routes";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
@@ -160,61 +160,76 @@ export function PatientDetailPage() {
         ) : null}
         {patient ? (
           <>
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    nativeButton={false}
-                    render={<Link to={backHref} />}
-                  >
-                    <ChevronLeft />
-                  </Button>
-                  <span className="text-sm font-medium">{patient.name}</span>
-                  {patient.chartNo ? (
-                    <span className="text-muted-foreground">
-                      {patient.chartNo}
-                    </span>
-                  ) : null}
-                  {patient.gender ? <span>{patient.gender}</span> : null}
-                  {age != null ? <span>{age}岁</span> : null}
-                  {patient.phone ? <span>{patient.phone}</span> : null}
-                  {patient.tags.map((tag) => (
-                    <PatientTagBadge key={tag} name={tag} tags={tags} />
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setDialogOpen(true)}
-                  >
-                    编辑
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setDeleteOpen(true)}
-                  >
-                    删除患者
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {visibleTabs.map((t) => (
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pl-2.5">
+                <span className="text-[22px] font-medium">{patient.name}</span>
+                {patient.chartNo ? (
+                  <span className="hidden text-muted-foreground md:inline">
+                    {patient.chartNo}
+                  </span>
+                ) : null}
+                {patient.gender ? <span>{patient.gender}</span> : null}
+                {age != null ? <span>{age}岁</span> : null}
+                {patient.phone ? (
+                  <span className="hidden md:inline">{patient.phone}</span>
+                ) : null}
+                {patient.tags.map((tag) => (
+                  <PatientTagBadge key={tag} name={tag} tags={tags} />
+                ))}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
                 <Button
-                  key={t.value}
-                  type="button"
-                  variant={tab === t.value ? "default" : "outline"}
-                  onClick={() => openTab(t.value)}
+                  variant="outline"
+                  size="icon"
+                  nativeButton={false}
+                  render={<Link to={backHref} />}
                 >
-                  {t.label}
+                  <ChevronLeft />
                 </Button>
-              ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDialogOpen(true)}
+                >
+                  编辑
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="max-md:hidden"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  删除患者
+                </Button>
+              </div>
             </div>
+
+            <Tabs
+              value={tab}
+              onValueChange={(v) => {
+                if (visibleTabs.some((t) => t.value === v)) {
+                  openTab(v as PatientTab);
+                }
+              }}
+            >
+              <TabsList variant="line">
+                {visibleTabs.map((t) => (
+                  <TabsTrigger
+                    key={t.value}
+                    value={t.value}
+                    className={
+                      t.value === "visits" ||
+                      t.value === "followUp" ||
+                      t.value === "charges"
+                        ? "max-md:hidden"
+                        : undefined
+                    }
+                  >
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
             {tab === "info" ? <PatientInfoTab patient={patient} /> : null}
             {tab === "visits" ? (

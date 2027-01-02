@@ -9,6 +9,14 @@ import { CompleteFollowUpDialog } from "@/components/follow-ups/complete-follow-
 import { ReturnLabCaseDialog } from "@/components/lab-cases/return-lab-case-dialog";
 import { ToothPositionField } from "@/components/tooth-chart/tooth-chart";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
@@ -54,8 +62,6 @@ type TodayVisit = {
   startTime?: string;
   endTime?: string;
   status?: VisitStatus;
-  /** 已开始接诊（已生成就诊记录，状态仍是预约） */
-  started?: boolean;
   /** 种植牙位（FDI 原文），内容列用十字展示 */
   teeth?: string[];
   doctor: string;
@@ -161,13 +167,10 @@ type Overview = {
 };
 
 type ListTab =
-  | "today"
-  | "pendingRecord"
-  | "followUpTask"
-  | "followUp"
-  | "pendingCourse"
-  | "pendingOrthoCourse"
-  | "labCase";
+  "today" | "pendingRecord" | "followUp" | "pendingCourse" | "labCase";
+
+type FollowUpKind = "task" | "ortho";
+type CourseKind = "regular" | "ortho";
 
 type LabCaseStatusFilter = Extract<
   LabCaseStatus,
@@ -178,8 +181,17 @@ type LabCaseStatusFilter = Extract<
   | "pending_seat"
 >;
 
-/** 今日就诊两档：待接诊（未到店）/ 待治疗完成（已到店未写病历） */
-type VisitStatusFilter = "waiting" | "completed" | "missed";
+type LabCaseFilter = LabCaseStatusFilter | "all";
+
+const FOLLOW_UP_KIND_OPTIONS: { value: FollowUpKind; label: string }[] = [
+  { value: "task", label: "待随访" },
+  { value: "ortho", label: "正畸待随访" },
+];
+
+const COURSE_KIND_OPTIONS: { value: CourseKind; label: string }[] = [
+  { value: "regular", label: "待完成治疗" },
+  { value: "ortho", label: "正畸待完成治疗" },
+];
 
 function StatItem({
   label,
@@ -200,6 +212,41 @@ function StatItem({
       <span className="text-2xl font-medium">{value}</span>
       <span className="text-muted-foreground">{label}</span>
     </Button>
+  );
+}
+
+function TableFilterSelect<T extends string>({
+  value,
+  onValueChange,
+  options,
+  className,
+}: {
+  value: T;
+  onValueChange: (value: T) => void;
+  options: { value: T; label: string }[];
+  className?: string;
+}) {
+  return (
+    <Select
+      items={options}
+      value={value}
+      onValueChange={(next: T | null) => {
+        if (next) onValueChange(next);
+      }}
+    >
+      <SelectTrigger className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -312,11 +359,11 @@ export function WorkbenchPage() {
   const [data, setData] = React.useState<Overview | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [tab, setTab] = React.useState<ListTab>("today");
-  const [statusFilter, setStatusFilter] =
-    React.useState<VisitStatusFilter | null>(null);
+  const [followUpKind, setFollowUpKind] = React.useState<FollowUpKind>("task");
+  const [courseKind, setCourseKind] = React.useState<CourseKind>("regular");
   const [completing, setCompleting] = React.useState<FollowUpTask | null>(null);
   const [labStatusFilter, setLabStatusFilter] =
-    React.useState<LabCaseStatusFilter | null>(null);
+    React.useState<LabCaseFilter>("all");
   const [labActingId, setLabActingId] = React.useState<number | null>(null);
   const [returning, setReturning] = React.useState<LabCase | null>(null);
 
@@ -347,45 +394,23 @@ export function WorkbenchPage() {
   );
   const followUpTasks = data?.followUpTasks ?? [];
   const labCases = data?.labCases ?? [];
-  const labCaseCounts = data?.labCaseCounts ?? {
-    pendingSend: 0,
-    inLab: 0,
-    pendingTryAbutment: 0,
-    pendingTryCoping: 0,
-    pendingSeat: 0,
-  };
-  const countVisitStatus = (filter: VisitStatusFilter) =>
-    todayVisits.filter((v) => matchesVisitFilter(v, filter)).length;
-  const matchesVisitFilter = (v: TodayVisit, filter: VisitStatusFilter) => {
-    if (filter === "waiting") return v.status === "booked" && !v.started;
-    return v.status === filter;
-  };
-  const FILTER_LABELS: Record<VisitStatusFilter, string> = {
-    waiting: "待接诊",
-    completed: "已完成",
-    missed: "已失约",
-  };
-  const LAB_FILTER_LABELS: Record<LabCaseStatusFilter, string> = {
-    pending_send: "待送工",
-    in_lab: "制作中",
-    pending_try_abutment: "待试基台",
-    pending_try_coping: "待试内冠",
-    pending_seat: "待戴入",
-  };
-  const visibleVisits = statusFilter
-    ? todayVisits.filter((v) => matchesVisitFilter(v, statusFilter))
-    : todayVisits;
-  const visibleLabCases = labStatusFilter
-    ? labCases.filter((c) => c.status === labStatusFilter)
-    : labCases;
+  const LAB_FILTER_OPTIONS: { value: LabCaseFilter; label: string }[] = [
+    { value: "all", label: "全部" },
+    { value: "pending_send", label: "待送工" },
+    { value: "in_lab", label: "制作中" },
+    { value: "pending_try_abutment", label: "待试基台" },
+    { value: "pending_try_coping", label: "待试内冠" },
+    { value: "pending_seat", label: "待戴入" },
+  ];
+  const visibleLabCases =
+    labStatusFilter === "all"
+      ? labCases
+      : labCases.filter((c) => c.status === labStatusFilter);
+  const visibleCourses =
+    courseKind === "regular" ? pendingRegularCourses : pendingOrthoCourses;
 
-  function showVisits(filter: VisitStatusFilter | null) {
-    setStatusFilter(filter);
-    setTab("today");
-  }
-
-  function showLabCases(filter: LabCaseStatusFilter | null) {
-    setLabStatusFilter(filter);
+  function showLabCases() {
+    setLabStatusFilter("all");
     setTab("labCase");
   }
 
@@ -410,164 +435,70 @@ export function WorkbenchPage() {
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>今日患者</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            <StatItem
-              label="待接诊"
-              value={countVisitStatus("waiting")}
-              onClick={() => showVisits("waiting")}
-            />
-            <StatItem
-              label="已完成"
-              value={countVisitStatus("completed")}
-              onClick={() => showVisits("completed")}
-            />
-            <StatItem
-              label="已失约"
-              value={countVisitStatus("missed")}
-              onClick={() => showVisits("missed")}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>今日任务</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            <StatItem
-              label="待随访"
-              value={followUpTasks.length}
-              onClick={() => setTab("followUpTask")}
-            />
-            <StatItem
-              label="正畸待随访"
-              value={followUps.length}
-              onClick={() => setTab("followUp")}
-            />
-            <StatItem
-              label="待完成治疗"
-              value={pendingRegularCourses.length}
-              onClick={() => setTab("pendingCourse")}
-            />
-            <StatItem
-              label="正畸待完成治疗"
-              value={pendingOrthoCourses.length}
-              onClick={() => setTab("pendingOrthoCourse")}
-            />
-            <StatItem
-              label="待写病历"
-              value={pendingRecordVisits.length}
-              onClick={() => setTab("pendingRecord")}
-            />
-            <StatItem
-              label="待送工"
-              value={labCaseCounts.pendingSend}
-              onClick={() => showLabCases("pending_send")}
-            />
-            <StatItem
-              label="制作中"
-              value={labCaseCounts.inLab}
-              onClick={() => showLabCases("in_lab")}
-            />
-            <StatItem
-              label="待试基台"
-              value={labCaseCounts.pendingTryAbutment}
-              onClick={() => showLabCases("pending_try_abutment")}
-            />
-            <StatItem
-              label="待试内冠"
-              value={labCaseCounts.pendingTryCoping}
-              onClick={() => showLabCases("pending_try_coping")}
-            />
-            <StatItem
-              label="待戴入"
-              value={labCaseCounts.pendingSeat}
-              onClick={() => showLabCases("pending_seat")}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>今日任务</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          <StatItem
+            label="今日就诊"
+            value={todayVisits.length}
+            onClick={() => setTab("today")}
+          />
+          <StatItem
+            label="待随访"
+            value={followUpTasks.length + followUps.length}
+            onClick={() => setTab("followUp")}
+          />
+          <StatItem
+            label="待完成治疗"
+            value={pendingCourses.length}
+            onClick={() => setTab("pendingCourse")}
+          />
+          <StatItem
+            label="待写病历"
+            value={pendingRecordVisits.length}
+            onClick={() => setTab("pendingRecord")}
+          />
+          <StatItem
+            label="加工件"
+            value={labCases.length}
+            onClick={() => showLabCases()}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="space-y-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant={tab === "today" ? "default" : "outline"}
-                onClick={() => showVisits(null)}
-              >
-                今日就诊
-              </Button>
-              <Button
-                type="button"
-                variant={tab === "pendingRecord" ? "default" : "outline"}
-                onClick={() => setTab("pendingRecord")}
-              >
-                待写病历
-              </Button>
-              <Button
-                type="button"
-                variant={tab === "followUpTask" ? "default" : "outline"}
-                onClick={() => setTab("followUpTask")}
-              >
-                待随访
-              </Button>
-              <Button
-                type="button"
-                variant={tab === "followUp" ? "default" : "outline"}
-                onClick={() => setTab("followUp")}
-              >
-                正畸待随访
-              </Button>
-              <Button
-                type="button"
-                variant={tab === "pendingCourse" ? "default" : "outline"}
-                onClick={() => setTab("pendingCourse")}
-              >
-                待完成治疗
-              </Button>
-              <Button
-                type="button"
-                variant={tab === "pendingOrthoCourse" ? "default" : "outline"}
-                onClick={() => setTab("pendingOrthoCourse")}
-              >
-                正畸待完成治疗
-              </Button>
-              <Button
-                type="button"
-                variant={tab === "labCase" ? "default" : "outline"}
-                onClick={() => showLabCases(null)}
-              >
-                加工件
-              </Button>
+              {tab === "followUp" ? (
+                <TableFilterSelect
+                  value={followUpKind}
+                  onValueChange={setFollowUpKind}
+                  options={FOLLOW_UP_KIND_OPTIONS}
+                  className="w-36"
+                />
+              ) : null}
+              {tab === "pendingCourse" ? (
+                <TableFilterSelect
+                  value={courseKind}
+                  onValueChange={setCourseKind}
+                  options={COURSE_KIND_OPTIONS}
+                  className="w-44"
+                />
+              ) : null}
+              {tab === "labCase" ? (
+                <TableFilterSelect
+                  value={labStatusFilter}
+                  onValueChange={setLabStatusFilter}
+                  options={LAB_FILTER_OPTIONS}
+                  className="w-32"
+                />
+              ) : null}
             </div>
             <div className="flex items-center gap-2">
-              {tab === "today" && statusFilter ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setStatusFilter(null)}
-                >
-                  {FILTER_LABELS[statusFilter]} · 清除筛选
-                </Button>
-              ) : null}
-              {tab === "labCase" && labStatusFilter ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setLabStatusFilter(null)}
-                >
-                  {LAB_FILTER_LABELS[labStatusFilter]} · 清除筛选
-                </Button>
-              ) : null}
-              {tab === "followUpTask" ? (
+              {tab === "followUp" && followUpKind === "task" ? (
                 <Button
                   variant="outline"
                   nativeButton={false}
@@ -601,19 +532,17 @@ export function WorkbenchPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody className="[&_tr:nth-child(odd)]:bg-muted/30">
-                    {visibleVisits.length === 0 ? (
+                    {todayVisits.length === 0 ? (
                       <TableRow>
                         <TableCell
                           colSpan={6}
                           className="text-muted-foreground"
                         >
-                          {statusFilter
-                            ? `今日暂无${FILTER_LABELS[statusFilter]}患者`
-                            : "今日暂无就诊"}
+                          今日暂无就诊
                         </TableCell>
                       </TableRow>
                     ) : (
-                      visibleVisits.map((v) => (
+                      todayVisits.map((v) => (
                         <TableRow key={v.key}>
                           <TableCell>
                             <PatientLink id={v.patientId} name={v.name} />
@@ -690,7 +619,7 @@ export function WorkbenchPage() {
                     )}
                   </TableBody>
                 </Table>
-              ) : tab === "followUpTask" ? (
+              ) : tab === "followUp" && followUpKind === "task" ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -746,13 +675,12 @@ export function WorkbenchPage() {
                 </Table>
               ) : tab === "pendingCourse" ? (
                 <PendingCourseTable
-                  courses={pendingRegularCourses}
-                  emptyText="暂无待完成治疗"
-                />
-              ) : tab === "pendingOrthoCourse" ? (
-                <PendingCourseTable
-                  courses={pendingOrthoCourses}
-                  emptyText="暂无正畸待完成治疗"
+                  courses={visibleCourses}
+                  emptyText={
+                    courseKind === "regular"
+                      ? "暂无待完成治疗"
+                      : "暂无正畸待完成治疗"
+                  }
                 />
               ) : tab === "labCase" ? (
                 <Table>
@@ -777,7 +705,13 @@ export function WorkbenchPage() {
                           colSpan={10}
                           className="text-muted-foreground"
                         >
-                          暂无加工件待办
+                          {labStatusFilter === "all"
+                            ? "暂无加工件待办"
+                            : `暂无${
+                                LAB_FILTER_OPTIONS.find(
+                                  (o) => o.value === labStatusFilter,
+                                )?.label ?? ""
+                              }`}
                         </TableCell>
                       </TableRow>
                     ) : (

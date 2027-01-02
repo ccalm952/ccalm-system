@@ -256,7 +256,7 @@ model PatientVisit {
   endTime        String          @default("")
   /// first 初诊 | return 复诊
   kind           String          @default("return")
-  /// booked 预约 | completed 治疗完成 | cancelled 已取消 | missed 已失约
+  /// booked 预约 | completed 治疗完成 | cancelled 已取消
   status         String          @default("booked")
   doctor         String          @default("")
   remark         String          @default("")
@@ -274,7 +274,7 @@ model PatientVisit {
   isPending      Boolean         @default(false)
   /// patient_time 患者时间 | doctor_schedule 医生排班 | lab 加工件 | consult 多医生会诊
   pendingReason  String          @default("")
-  /// 取消/失约原因
+  /// 取消原因
   cancelReason   String          @default("")
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -304,7 +304,7 @@ model Appointment {
   endTime       String        @default("")
   /// first 初诊 | return 复诊
   kind          String        @default("return")
-  /// booked 预约 | completed 治疗完成 | missed 已失约
+  /// booked 预约 | completed 治疗完成
   status        String        @default("booked")
   doctor        String        @default("")
   remark        String        @default("")
@@ -315,8 +315,6 @@ model Appointment {
   implantTeeth  String[]      @default([])
   /// 创建人 User.id
   createdById   String?
-  /// 失约原因
-  missedReason  String        @default("")
   completedAt   DateTime?
   /// 待定：无医生或无确定时段
   isPending     Boolean       @default(false)

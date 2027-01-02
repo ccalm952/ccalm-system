@@ -77,38 +77,6 @@ export function PatientInfoTab({ patient }: { patient: PatientDetail }) {
         </CardContent>
       </Card>
 
-      {patient.implantVisits.length ? (
-        <SectionTable
-          title="种植就诊"
-          headers={["就诊日期", "牙位", "品牌", "型号", "备注", "经办"]}
-        >
-          {patient.implantVisits.map((v) => (
-            <TableRow key={v.id}>
-              <TableCell>{v.visitDate}</TableCell>
-              <TableCell>
-                {v.teeth
-                  .map((t) => t.toothNo)
-                  .filter(Boolean)
-                  .join("，")}
-              </TableCell>
-              <TableCell>
-                {[...new Set(v.teeth.map((t) => t.implantBrand))]
-                  .filter(Boolean)
-                  .join("，")}
-              </TableCell>
-              <TableCell>
-                {v.teeth
-                  .map((t) => t.implantModel)
-                  .filter(Boolean)
-                  .join("，")}
-              </TableCell>
-              <TableCell>{v.remark ?? ""}</TableCell>
-              <TableCell>{v.staff ?? ""}</TableCell>
-            </TableRow>
-          ))}
-        </SectionTable>
-      ) : null}
-
       {patient.pendings.length ? (
         <SectionTable title="待种植" headers={["牙位", "拔牙日期", "备注"]}>
           {patient.pendings.map((p) => (

@@ -5,7 +5,7 @@ export const SAME_DAY_RECORD_MESSAGE = "该患者当天已有病历";
 export const SAME_DAY_VISIT_MESSAGE = "该患者当天已有就诊";
 export const SAME_DAY_APPOINTMENT_MESSAGE = "该患者当天已有预约";
 
-/** 失约不占当天名额，同一天可以再约 */
+/** 预约中和已完成占当天名额 */
 export const OCCUPYING_APPOINTMENT_STATUSES = ["booked", "completed"] as const;
 
 type Db = Prisma.TransactionClient;
