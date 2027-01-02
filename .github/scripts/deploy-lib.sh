@@ -73,8 +73,8 @@ fi
 export PATH=\"/root/.local/share/pnpm/bin:\$PATH\"
 new_lock=\"\$(sha256sum pnpm-lock.yaml | awk '{print \$1}')\"
 if [[ \"\$old_lock\" != \"\$new_lock\" || ! -d node_modules ]]; then
-  echo \"依赖变更或缺少 node_modules，执行 pnpm install --frozen-lockfile\"
-  pnpm install --frozen-lockfile
+  echo \"依赖变更或缺少 node_modules，执行 pnpm install --frozen-lockfile --registry https://registry.npmjs.org/\"
+  pnpm install --frozen-lockfile --registry https://registry.npmjs.org/
 else
   echo \"pnpm-lock.yaml 未变化，跳过 install\"
 fi
