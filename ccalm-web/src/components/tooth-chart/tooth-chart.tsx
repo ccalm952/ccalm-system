@@ -427,6 +427,14 @@ export function ToothPositionField({
     readToothPopoverBox(TOOTH_POPOVER_INSET),
   );
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const popupRef = React.useRef<HTMLDivElement | null>(null);
+  const [popupTick, setPopupTick] = React.useState(0);
+  const attachPopup = React.useCallback((node: HTMLDivElement | null) => {
+    if (popupRef.current === node) return;
+    popupRef.current = node;
+    if (node) setPopupTick((n) => n + 1);
+  }, []);
+  const [open, setOpen] = React.useState(false);
   const centerAnchor = React.useRef({
     getBoundingClientRect() {
       const triggerRect = triggerRef.current?.getBoundingClientRect();
@@ -453,6 +461,25 @@ export function ToothPositionField({
     return () => window.removeEventListener("resize", update);
   }, []);
 
+  React.useLayoutEffect(() => {
+    const popup = popupRef.current;
+    if (!open || !popoverBox.narrow || !popup) return;
+    const syncWidth = () => {
+      popup.style.width = "";
+      const viewport = document.documentElement.clientWidth;
+      const width = popup.offsetWidth;
+      if ((viewport - width) % 2 !== 0) {
+        popup.style.width = `${width + 1}px`;
+      }
+    };
+    syncWidth();
+    window.addEventListener("resize", syncWidth);
+    return () => {
+      window.removeEventListener("resize", syncWidth);
+      popup.style.width = "";
+    };
+  }, [open, popoverBox.narrow, popupTick]);
+
   const body = freeText ? (
     <span className={cn("truncate", textClass)}>{value}</span>
   ) : fdis.length || plain ? (
@@ -472,7 +499,7 @@ export function ToothPositionField({
   }
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={triggerRef}
         render={
@@ -493,6 +520,7 @@ export function ToothPositionField({
         {body}
       </PopoverTrigger>
       <PopoverContent
+        ref={attachPopup}
         anchor={popoverBox.narrow ? centerAnchor.current : undefined}
         align={popoverBox.narrow ? "center" : "start"}
         // plain 用于表格单元格，-8 抵消 TableCell 的 px-2
