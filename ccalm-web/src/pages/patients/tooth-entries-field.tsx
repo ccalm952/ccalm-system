@@ -50,27 +50,53 @@ export function ToothEntriesField<T extends ToothEntry>({
         </Button>
       </div>
       {entries.map((entry, index) => (
-        <div key={index} className="flex items-stretch gap-2">
-          <ToothPositionField
-            large
-            className="w-40 shrink-0"
-            value={entry.teeth}
-            onValueChange={(teeth) => update(index, { teeth } as Partial<T>)}
-          />
-          <div className="flex flex-1 flex-col gap-2">
-            <PhraseTextarea
-              field={phraseField}
-              closeOnInsert
-              value={entry.text}
-              onChange={(text) => update(index, { text } as Partial<T>)}
-            />
-            {renderDetail?.(entry, (patch) => update(index, patch), index)}
+        <div
+          key={index}
+          className="flex flex-col gap-2 md:grid md:grid-cols-[10rem_minmax(0,1fr)_auto] md:items-stretch"
+        >
+          <div className="flex flex-col gap-2 rounded-2xl bg-input/50 md:contents">
+            <div className="flex w-full items-center md:col-start-1 md:row-span-2 md:row-start-1 md:w-40 md:shrink-0">
+              <ToothPositionField
+                large
+                className="min-w-0 flex-1 bg-transparent hover:bg-transparent aria-expanded:bg-transparent md:w-40 md:bg-input/50 md:hover:bg-input/50 md:aria-expanded:bg-input/50 dark:bg-transparent dark:hover:bg-transparent md:dark:bg-input/50 md:dark:hover:bg-input/50"
+                value={entry.teeth}
+                onValueChange={(teeth) =>
+                  update(index, { teeth } as Partial<T>)
+                }
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0 md:hidden"
+                disabled={entries.length === 1}
+                onClick={() =>
+                  onValueChange(entries.filter((_, i) => i !== index))
+                }
+              >
+                <X />
+              </Button>
+            </div>
+            <div className="md:col-start-2 md:row-start-1">
+              <PhraseTextarea
+                field={phraseField}
+                closeOnInsert
+                className="bg-transparent md:bg-input/50"
+                value={entry.text}
+                onChange={(text) => update(index, { text } as Partial<T>)}
+              />
+            </div>
           </div>
+          {renderDetail ? (
+            <div className="md:col-start-2 md:row-start-2">
+              {renderDetail(entry, (patch) => update(index, patch), index)}
+            </div>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="self-center"
+            className="hidden self-center md:col-start-3 md:row-span-2 md:row-start-1 md:inline-flex"
             disabled={entries.length === 1}
             onClick={() => onValueChange(entries.filter((_, i) => i !== index))}
           >

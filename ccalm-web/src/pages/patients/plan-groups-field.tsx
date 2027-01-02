@@ -183,9 +183,62 @@ export function PlanGroupsField({
           添加行
         </Button>
       </div>
+      <div className="flex flex-col gap-3 rounded-2xl border border-primary p-2 ring-1 ring-primary/30 md:hidden">
+        {group.lines.length ? (
+          group.lines.map((line, lineIndex) => (
+            <div
+              key={line.id ?? line.clientKey ?? `line-${lineIndex}`}
+              className="flex flex-col gap-2"
+            >
+              <div className="flex min-h-10 items-center justify-center">
+                <ToothPositionField
+                  plain
+                  className="h-10 min-h-10 w-40 justify-center py-0"
+                  value={line.teeth}
+                  onValueChange={(teeth) => updateLine(lineIndex, { teeth })}
+                />
+              </div>
+              <PlanLineFeeCombobox
+                line={line}
+                feeCategories={feeCategories}
+                onPick={(fee) => updateLine(lineIndex, applyFee(line, fee))}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <PlanLineQuoteInputs
+                  line={line}
+                  onChange={(patch) => updateLine(lineIndex, patch)}
+                />
+                <Input
+                  placeholder="备注"
+                  value={line.remark ?? ""}
+                  className="h-8 min-w-40 flex-1"
+                  onChange={(e) =>
+                    updateLine(lineIndex, { remark: e.target.value })
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeLine(lineIndex)}
+                >
+                  <X className="size-4" />
+                </Button>
+                {renderLineExtra ? (
+                  <div className="flex items-center">
+                    {renderLineExtra(line, lineIndex)}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="h-10 text-muted-foreground">点击添加行</div>
+        )}
+      </div>
       <ScrollArea
         scrollbars="horizontal"
-        className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-primary ring-1 ring-primary/30 [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible"
+        className="hidden w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-primary ring-1 ring-primary/30 md:block [&_[data-slot=table-container]]:w-auto [&_[data-slot=table-container]]:overflow-x-visible"
       >
         <Table className="min-w-[56rem]">
           <TableBody>
