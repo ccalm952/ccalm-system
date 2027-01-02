@@ -59,9 +59,10 @@ deploy_remote_pull() {
   local expected_sha="$1"
   deploy_ssh "set -euo pipefail
 cd ${DEPLOY_PROJECT_DIR}
-old_lock=\"\"
-if [[ -f pnpm-lock.yaml ]]; then
-  old_lock=\"\$(sha256sum pnpm-lock.yaml | awk '{print \$1}')\"
+stamp_file=.deploy-pnpm-install.sha256
+installed_lock=\"\"
+if [[ -f \"\$stamp_file\" ]]; then
+  installed_lock=\"\$(tr -d '[:space:]' < \"\$stamp_file\")\"
 fi
 git fetch ${DEPLOY_GIT_REMOTE} ${DEPLOY_GIT_BRANCH}
 git checkout -B ${DEPLOY_GIT_BRANCH} FETCH_HEAD
@@ -72,11 +73,12 @@ if command -v corepack >/dev/null 2>&1; then
 fi
 export PATH=\"/root/.local/share/pnpm/bin:\$PATH\"
 new_lock=\"\$(sha256sum pnpm-lock.yaml | awk '{print \$1}')\"
-if [[ \"\$old_lock\" != \"\$new_lock\" || ! -d node_modules ]]; then
-  echo \"依赖变更或缺少 node_modules，执行 pnpm install --frozen-lockfile\"
-  pnpm install --frozen-lockfile
+if [[ \"\$installed_lock\" != \"\$new_lock\" || ! -d node_modules ]]; then
+  echo \"上次成功安装的锁文件不一致或缺少 node_modules，执行 pnpm install --frozen-lockfile --registry https://registry.npmjs.org/\"
+  pnpm install --frozen-lockfile --registry https://registry.npmjs.org/
+  printf '%s\n' \"\$new_lock\" > \"\$stamp_file\"
 else
-  echo \"pnpm-lock.yaml 未变化，跳过 install\"
+  echo \"pnpm-lock.yaml 与上次成功安装一致，跳过 install\"
 fi
 echo \"remote HEAD=\$(git rev-parse HEAD) pnpm=\$(pnpm -v)\"
 "

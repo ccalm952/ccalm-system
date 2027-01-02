@@ -2,6 +2,10 @@ packages:
   - ccalm-web
   - ccalm-api
 
+registries:
+  https://registry.npmjs.org/:
+    scopes: ["@"]
+
 allowBuilds:
   "@nestjs/core": true
   "@prisma/engines": true
