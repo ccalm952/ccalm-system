@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   cleanPlanItems,
   planLinesKeptOnSave,
-  trimPlanLinesToGroup,
   unionPlanLineTeeth,
   cleanToothEntries,
   cleanTreatmentEntries,
@@ -165,7 +164,7 @@ describe("record-types", () => {
     ).toEqual([
       {
         id: 5,
-        teeth: "17",
+        teeth: "",
         lines: [
           {
             id: 9,
@@ -182,7 +181,7 @@ describe("record-types", () => {
     ]);
   });
 
-  it("保存时不丢组外牙位明细，勾选下标按保留的行计算", () => {
+  it("保存时保留明细牙位，勾选下标按保留的行计算", () => {
     const group = {
       teeth: "17",
       text: "",
@@ -230,23 +229,6 @@ describe("record-types", () => {
     ).toBe("16,17,26");
   });
 
-  it("改整组牙位时列出被裁掉牙位的明细", () => {
-    const { lines, trimmed } = trimPlanLinesToGroup(
-      [
-        { feeItemId: 1, name: "拔除", teeth: "16,17" },
-        { feeItemId: 2, name: "充填", teeth: "17" },
-        { feeItemId: 3, name: "洁牙", teeth: "" },
-        { feeItemId: 4, name: "根管", teeth: "16" },
-      ],
-      "16",
-    );
-    expect(lines.map((line) => line.teeth)).toEqual(["16", "", "", "16"]);
-    expect(trimmed.map((line) => [line.name, line.teeth])).toEqual([
-      ["拔除", "16"],
-      ["充填", ""],
-    ]);
-  });
-
   it("数量只保留手填值，未填时留空", () => {
     expect(
       cleanPlanItems([
@@ -281,7 +263,7 @@ describe("record-types", () => {
     ]);
   });
 
-  it("组报价金额 = 明细合计（缺数量按牙位颗数）", () => {
+  it("组报价金额 = 明细合计（缺数量按本行牙位颗数，无牙位为 1）", () => {
     expect(
       planItemAmount({
         teeth: "17,18",
@@ -295,7 +277,7 @@ describe("record-types", () => {
           },
         ],
       }),
-    ).toBe(800);
+    ).toBe(400);
     expect(
       planItemAmount({
         teeth: "17",
@@ -321,9 +303,9 @@ describe("record-types", () => {
       quantity: 4,
       discountPercent: discountPercentFromAmount(300, 4, 500),
     };
-    expect(planLineAmount(discounted, "11")).toBe(500);
-    expect(planLineEffectiveUnitPrice(discounted, "11")).toBe(125);
-    expect(planLineHasDiscount(discounted, "11")).toBe(true);
+    expect(planLineAmount(discounted)).toBe(500);
+    expect(planLineEffectiveUnitPrice(discounted)).toBe(125);
+    expect(planLineHasDiscount(discounted)).toBe(true);
     expect(discountPercentFromAmount(300, 1, 300)).toBeNull();
   });
 });

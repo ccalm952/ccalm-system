@@ -438,7 +438,6 @@ model TreatmentPlanLine {
   feeItem         FeeItem?             @relation(fields: [feeItemId], references: [id], onDelete: SetNull)
   /// 选项目时的名称快照
   name            String               @default("")
-  /// 组牙位子集；空表示整组
   teeth           String               @default("")
   unitPrice       Float?
   quantity        Int?

@@ -26,7 +26,6 @@ import {
   isTreatmentRequired,
   isOrthoRecordType,
   isReturnRecordType,
-  isTeethSubsetOfGroup,
   MEDICAL_RECORD_FIELDS,
   type MedicalRecordType,
   normalizeIds,
@@ -529,14 +528,6 @@ export class MedicalRecordsService {
     for (const item of planItems) {
       if (!item.lines.length) {
         throw new BadRequestException("请选择治疗计划项目");
-      }
-      const outside = item.lines.find(
-        (line) => !isTeethSubsetOfGroup(line.teeth, item.teeth),
-      );
-      if (outside) {
-        throw new BadRequestException(
-          `治疗计划「${outside.name}」的牙位不在整组牙位内`,
-        );
       }
     }
     return {

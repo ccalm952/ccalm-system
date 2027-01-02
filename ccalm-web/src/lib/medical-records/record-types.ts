@@ -21,7 +21,6 @@ export type PlanLine = {
   clientKey?: string;
   feeItemId: number | null;
   name: string;
-  /** 组牙位子集；空表示整组 */
   teeth: string;
   unitPrice?: number | null;
   quantity?: number | null;
@@ -291,25 +290,6 @@ export function defaultPlanQuantity(teeth: string): number {
   return parseTeethStrict(teeth)?.length || 1;
 }
 
-/** 与后端 record-rules 一致：明细牙位须为组牙位子集（空明细牙位表示整组） */
-export function isTeethSubsetOfGroup(
-  lineTeeth: string,
-  groupTeeth: string,
-): boolean {
-  if (!lineTeeth) return true;
-  const group = new Set(
-    groupTeeth
-      .split(",")
-      .map((p) => p.trim())
-      .filter(Boolean),
-  );
-  return lineTeeth
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .every((t) => group.has(t));
-}
-
 /** 保存后服务端会留下的明细行，顺序与 planLineIndex 一致 */
 export function planLinesKeptOnSave(group: { lines: PlanLine[] }): PlanLine[] {
   return group.lines.filter((line) => {
@@ -319,50 +299,26 @@ export function planLinesKeptOnSave(group: { lines: PlanLine[] }): PlanLine[] {
   });
 }
 
-/** 明细牙位的并集，用于整组牙位为空时自动补齐 */
+/** 明细牙位的并集，保存时写入组牙位供工作台展示 */
 export function unionPlanLineTeeth(lines: readonly PlanLine[]): string {
   return formatTeeth(
     lines.flatMap((line) => parseTeethStrict(line.teeth) ?? []),
   );
 }
 
-/** 改整组牙位后，明细牙位只保留仍在组内的部分 */
-export function trimPlanLinesToGroup(
-  lines: readonly PlanLine[],
-  groupTeeth: string,
-): { lines: PlanLine[]; trimmed: PlanLine[] } {
-  const allowed = new Set(parseTeethStrict(groupTeeth) ?? []);
-  const trimmed: PlanLine[] = [];
-  const next = lines.map((line) => {
-    const before = parseTeethStrict(line.teeth) ?? [];
-    const after = before.filter((n) => allowed.has(n));
-    const updated = { ...line, teeth: formatTeeth(after) };
-    if (after.length < before.length) trimmed.push(updated);
-    return updated;
-  });
-  return { lines: next, trimmed };
-}
-
-export function planLineQuantity(line: PlanLine, groupTeeth: string): number {
-  const teeth = line.teeth.trim() || groupTeeth;
-  return line.quantity ?? defaultPlanQuantity(teeth);
+export function planLineQuantity(line: PlanLine): number {
+  return line.quantity ?? defaultPlanQuantity(line.teeth);
 }
 
 /** 标价小计（优惠前） */
-export function planLineListAmount(
-  line: PlanLine,
-  groupTeeth: string,
-): number | null {
+export function planLineListAmount(line: PlanLine): number | null {
   if (line.unitPrice == null) return null;
-  return roundMoney(line.unitPrice * planLineQuantity(line, groupTeeth));
+  return roundMoney(line.unitPrice * planLineQuantity(line));
 }
 
-export function planLineAmount(
-  line: PlanLine,
-  groupTeeth: string,
-): number | null {
+export function planLineAmount(line: PlanLine): number | null {
   if (line.unitPrice == null) return null;
-  const quantity = planLineQuantity(line, groupTeeth);
+  const quantity = planLineQuantity(line);
   const percent =
     line.discountPercent != null && Number.isFinite(line.discountPercent)
       ? line.discountPercent
@@ -372,23 +328,17 @@ export function planLineAmount(
 }
 
 /** 折后单价（展示用）；无报价返回 null */
-export function planLineEffectiveUnitPrice(
-  line: PlanLine,
-  groupTeeth: string,
-): number | null {
-  const amount = planLineAmount(line, groupTeeth);
+export function planLineEffectiveUnitPrice(line: PlanLine): number | null {
+  const amount = planLineAmount(line);
   if (amount == null) return null;
-  const quantity = planLineQuantity(line, groupTeeth);
+  const quantity = planLineQuantity(line);
   if (!(quantity > 0)) return null;
   return roundMoney(amount / quantity);
 }
 
-export function planLineHasDiscount(
-  line: PlanLine,
-  groupTeeth: string,
-): boolean {
-  const list = planLineListAmount(line, groupTeeth);
-  const amount = planLineAmount(line, groupTeeth);
+export function planLineHasDiscount(line: PlanLine): boolean {
+  const list = planLineListAmount(line);
+  const amount = planLineAmount(line);
   return list != null && amount != null && amount < list;
 }
 
@@ -417,7 +367,7 @@ export function discountPercentFromAmount(
 /** 组金额 = 已报价明细合计；全无报价返回 null */
 export function planItemAmount(item: PlanItem): number | null {
   const amounts = item.lines
-    .map((line) => planLineAmount(line, item.teeth))
+    .map((line) => planLineAmount(line))
     .filter((v): v is number => v != null);
   if (!amounts.length) return null;
   return sumMoney(amounts);
@@ -447,7 +397,6 @@ export function cleanPlanItems(items: PlanItem[]): {
 }[] {
   return items
     .map((g) => {
-      const teeth = g.teeth.trim();
       const lines = g.lines
         .map((line) => {
           const name = line.name.trim();
@@ -477,8 +426,8 @@ export function cleanPlanItems(items: PlanItem[]): {
           };
         })
         .filter((l): l is NonNullable<typeof l> => l != null);
-      return { id: g.id, teeth, lines };
+      return { id: g.id, teeth: unionPlanLineTeeth(lines), lines };
     })
-    .filter((g) => g.teeth || g.lines.length)
+    .filter((g) => g.lines.length)
     .slice(0, 1);
 }

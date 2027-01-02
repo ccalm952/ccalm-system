@@ -18,12 +18,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -35,7 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "cn";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errorMessage";
 import type { FeeCategory } from "@/lib/fee-catalog/types";
@@ -49,7 +42,6 @@ import {
   hasTreatment,
   isTreatmentRequired,
   isReturnRecordType,
-  isTeethSubsetOfGroup,
   isEntryField,
   MEDICAL_RECORD_FIELDS,
   MEDICAL_RECORD_TYPE_OPTIONS,
@@ -57,6 +49,7 @@ import {
   medicalRecordTypeLabel,
   openCourseForRecords,
   returnPlanForCourse,
+  unionPlanLineTeeth,
   type MedicalRecordEntryField,
   type MedicalRecordTextField,
   type MedicalRecordType,
@@ -80,14 +73,10 @@ import {
   visitKindLabel,
   visitTimeRange,
 } from "@/lib/visits/visit-options";
-import { FeeCatalogPanel } from "./fee-catalog-panel";
 import { MedicalRecordRelatedImagesField } from "./medical-record-related-images";
 import type { MedicalRecord, PatientVisit } from "./patient-detail-types";
 import { PhraseTextarea } from "./phrase-textarea";
-import {
-  PlanGroupsField,
-  type PlanGroupsFieldHandle,
-} from "./plan-groups-field";
+import { PlanGroupsField } from "./plan-groups-field";
 import { PlanQuoteView } from "./plan-quote";
 import { RootCanalField } from "./root-canal-field";
 import { StaffCombobox, StaffSelect } from "./staff-combobox";
@@ -248,9 +237,7 @@ export function MedicalRecordEditor({
   const [saving, setSaving] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const [feeCategories, setFeeCategories] = React.useState<FeeCategory[]>([]);
-  const [feeCatalogOpen, setFeeCatalogOpen] = React.useState(false);
   const [labCases, setLabCases] = React.useState<LabCase[]>([]);
-  const planGroupsRef = React.useRef<PlanGroupsFieldHandle>(null);
 
   const course = courses?.find((c) => String(c.id) === form.courseId);
   const plan = courses
@@ -267,7 +254,7 @@ export function MedicalRecordEditor({
         label: [
           c.visitDate,
           medicalRecordTypeLabel(c.type),
-          group?.teeth,
+          group ? unionPlanLineTeeth(group.lines) || group.teeth : "",
           group?.lines.map((line) => line.name).join("、"),
         ]
           .filter(Boolean)
@@ -330,15 +317,15 @@ export function MedicalRecordEditor({
       ? opt.value === lockedReturnType
       : !isReturnRecordType(opt.value),
   );
-  const showFeeCatalog =
+  const hasTreatmentPlan =
     MEDICAL_RECORD_FIELDS[form.type].includes("treatmentPlan");
 
   React.useEffect(() => {
-    if (!showFeeCatalog) return;
+    if (!hasTreatmentPlan) return;
     api<FeeCategory[]>("GET", "/fee-catalog")
       .then(setFeeCategories)
       .catch((e: unknown) => toast.error(errorMessage(e)));
-  }, [showFeeCatalog]);
+  }, [hasTreatmentPlan]);
 
   /** 编辑原就诊上的病历可改日期时间并同步就诊；挂到其他已有就诊时以该就诊为准 */
   const linkedVisit = visits.find((v) => String(v.id) === form.visitLink);
@@ -463,19 +450,8 @@ export function MedicalRecordEditor({
       toast.error("请填写处置");
       return;
     }
-    const planGroup = showFeeCatalog ? form.treatmentPlan[0] : undefined;
-    const outsideLine = planGroup
-      ? planLinesKeptOnSave(planGroup).find(
-          (line) =>
-            !isTeethSubsetOfGroup(line.teeth.trim(), planGroup.teeth.trim()),
-        )
-      : undefined;
-    if (outsideLine) {
-      toast.error(`治疗计划「${outsideLine.name}」的牙位不在整组牙位内`);
-      return;
-    }
     if (
-      showFeeCatalog &&
+      hasTreatmentPlan &&
       cleanPlanItems(form.treatmentPlan).some((group) => !group.lines.length)
     ) {
       toast.error("请选择治疗计划项目");
@@ -572,20 +548,7 @@ export function MedicalRecordEditor({
   }
 
   return (
-    <div
-      className={cn(
-        "grid min-h-0 flex-1 gap-4",
-        showFeeCatalog && "lg:grid-cols-[18rem_minmax(0,1fr)]",
-      )}
-    >
-      {showFeeCatalog ? (
-        <FeeCatalogPanel
-          fillHeight
-          className="max-lg:hidden"
-          categories={feeCategories}
-          onPick={(fee) => planGroupsRef.current?.addFee(fee)}
-        />
-      ) : null}
+    <>
       <Card className="flex min-h-0 flex-1 flex-col">
         <CardHeader className="flex shrink-0 flex-col gap-4">
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -742,6 +705,7 @@ export function MedicalRecordEditor({
                 <FieldLabel>治疗计划</FieldLabel>
                 <ToothEntriesView
                   entries={plan.items}
+                  hideGroupTeeth
                   hideText
                   renderDetail={(index) => (
                     <PlanQuoteView
@@ -760,36 +724,32 @@ export function MedicalRecordEditor({
             {MEDICAL_RECORD_FIELDS[form.type].map((field) => (
               <React.Fragment key={field}>
                 <Field>
-                  <FieldLabel>
-                    {medicalRecordFieldLabel(field)}
-                    {field === "treatment" && isTreatmentRequired(form.type) ? (
-                      <span className="text-destructive">*</span>
-                    ) : null}
-                  </FieldLabel>
+                  {isEntryField(field) ? null : (
+                    <FieldLabel>{medicalRecordFieldLabel(field)}</FieldLabel>
+                  )}
                   {field === "treatmentPlan" ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="lg:hidden"
-                        onClick={() => setFeeCatalogOpen(true)}
-                      >
-                        收费项目
-                      </Button>
-                      <PlanGroupsField
-                        ref={planGroupsRef}
-                        value={form.treatmentPlan}
-                        onValueChange={(v) => set("treatmentPlan", v)}
-                        renderLineExtra={
-                          form.type === "first" || form.type === "orthoFirst"
-                            ? (line) => renderLineChecks(line)
-                            : undefined
-                        }
-                      />
-                    </>
+                    <PlanGroupsField
+                      label={<FieldLabel>治疗计划</FieldLabel>}
+                      feeCategories={feeCategories}
+                      value={form.treatmentPlan}
+                      onValueChange={(v) => set("treatmentPlan", v)}
+                      renderLineExtra={
+                        form.type === "first" || form.type === "orthoFirst"
+                          ? (line) => renderLineChecks(line)
+                          : undefined
+                      }
+                    />
                   ) : isEntryField(field) ? (
                     field === "treatment" ? (
                       <ToothEntriesField<TreatmentEntry>
+                        label={
+                          <FieldLabel>
+                            {medicalRecordFieldLabel(field)}
+                            {isTreatmentRequired(form.type) ? (
+                              <span className="text-destructive">*</span>
+                            ) : null}
+                          </FieldLabel>
+                        }
                         value={form.treatment}
                         onValueChange={(v) => set("treatment", v)}
                         phraseField={field}
@@ -818,6 +778,11 @@ export function MedicalRecordEditor({
                       />
                     ) : (
                       <ToothEntriesField
+                        label={
+                          <FieldLabel>
+                            {medicalRecordFieldLabel(field)}
+                          </FieldLabel>
+                        }
                         value={form[field]}
                         onValueChange={(v) => set(field, v)}
                         phraseField={field}
@@ -839,22 +804,6 @@ export function MedicalRecordEditor({
           </CardContent>
         </ScrollArea>
       </Card>
-      {showFeeCatalog ? (
-        <Dialog open={feeCatalogOpen} onOpenChange={setFeeCatalogOpen}>
-          <DialogContent className="flex h-[min(36rem,calc(100svh-2rem))] flex-col">
-            <DialogHeader>
-              <DialogTitle>收费项目</DialogTitle>
-            </DialogHeader>
-            <FeeCatalogPanel
-              embedded
-              fillHeight
-              className="min-h-0 flex-1"
-              categories={feeCategories}
-              onPick={(fee) => planGroupsRef.current?.addFee(fee)}
-            />
-          </DialogContent>
-        </Dialog>
-      ) : null}
       <AlertDialog
         open={leaving || blocker.state === "blocked"}
         onOpenChange={(open) => {
@@ -874,6 +823,6 @@ export function MedicalRecordEditor({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }
