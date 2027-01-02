@@ -18,6 +18,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -242,6 +248,7 @@ export function MedicalRecordEditor({
   const [saving, setSaving] = React.useState(false);
   const [leaving, setLeaving] = React.useState(false);
   const [feeCategories, setFeeCategories] = React.useState<FeeCategory[]>([]);
+  const [feeCatalogOpen, setFeeCatalogOpen] = React.useState(false);
   const [labCases, setLabCases] = React.useState<LabCase[]>([]);
   const planGroupsRef = React.useRef<PlanGroupsFieldHandle>(null);
 
@@ -574,6 +581,7 @@ export function MedicalRecordEditor({
       {showFeeCatalog ? (
         <FeeCatalogPanel
           fillHeight
+          className="max-lg:hidden"
           categories={feeCategories}
           onPick={(fee) => planGroupsRef.current?.addFee(fee)}
         />
@@ -759,16 +767,26 @@ export function MedicalRecordEditor({
                     ) : null}
                   </FieldLabel>
                   {field === "treatmentPlan" ? (
-                    <PlanGroupsField
-                      ref={planGroupsRef}
-                      value={form.treatmentPlan}
-                      onValueChange={(v) => set("treatmentPlan", v)}
-                      renderLineExtra={
-                        form.type === "first" || form.type === "orthoFirst"
-                          ? (line) => renderLineChecks(line)
-                          : undefined
-                      }
-                    />
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="lg:hidden"
+                        onClick={() => setFeeCatalogOpen(true)}
+                      >
+                        收费项目
+                      </Button>
+                      <PlanGroupsField
+                        ref={planGroupsRef}
+                        value={form.treatmentPlan}
+                        onValueChange={(v) => set("treatmentPlan", v)}
+                        renderLineExtra={
+                          form.type === "first" || form.type === "orthoFirst"
+                            ? (line) => renderLineChecks(line)
+                            : undefined
+                        }
+                      />
+                    </>
                   ) : isEntryField(field) ? (
                     field === "treatment" ? (
                       <ToothEntriesField<TreatmentEntry>
@@ -821,6 +839,22 @@ export function MedicalRecordEditor({
           </CardContent>
         </ScrollArea>
       </Card>
+      {showFeeCatalog ? (
+        <Dialog open={feeCatalogOpen} onOpenChange={setFeeCatalogOpen}>
+          <DialogContent className="flex h-[min(36rem,calc(100svh-2rem))] flex-col">
+            <DialogHeader>
+              <DialogTitle>收费项目</DialogTitle>
+            </DialogHeader>
+            <FeeCatalogPanel
+              embedded
+              fillHeight
+              className="min-h-0 flex-1"
+              categories={feeCategories}
+              onPick={(fee) => planGroupsRef.current?.addFee(fee)}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
       <AlertDialog
         open={leaving || blocker.state === "blocked"}
         onOpenChange={(open) => {

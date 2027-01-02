@@ -12,20 +12,15 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 
-import { PermissionsService } from "../../common/permissions/permissions.service";
 import { RequirePermissions } from "../../common/permissions/require-permissions.decorator";
 import { actor } from "../../common/request-auth";
 import { AppointmentsService } from "./appointments.service";
-import { AppointmentReasonDto } from "./dto/appointment-reason.dto";
 import { CreateAppointmentDto } from "./dto/create-appointment.dto";
 import { UpdateAppointmentDto } from "./dto/update-appointment.dto";
 
 @Controller("appointments")
 export class AppointmentsController {
-  constructor(
-    private readonly appointments: AppointmentsService,
-    private readonly permissions: PermissionsService,
-  ) {}
+  constructor(private readonly appointments: AppointmentsService) {}
 
   @Get("meta")
   @RequirePermissions("appointment.view")
@@ -87,25 +82,10 @@ export class AppointmentsController {
   start(@Param("id", ParseIntPipe) id: number) {
     return this.appointments.start(id);
   }
-  @Post(":id/miss")
-  @RequirePermissions("appointment.create")
-  miss(
-    @Req() req: Request,
-    @Param("id", ParseIntPipe) id: number,
-    @Body() dto: AppointmentReasonDto,
-  ) {
-    return this.appointments.miss(id, dto.reason, {
-      userId: actor(req).userId,
-    });
-  }
 
   @Delete(":id")
   @RequirePermissions("appointment.delete")
-  async remove(@Req() req: Request, @Param("id", ParseIntPipe) id: number) {
-    const allowPast = await this.permissions.has(
-      actor(req).userId,
-      "appointment.delete_past",
-    );
-    return this.appointments.remove(id, { allowPast });
+  remove(@Param("id", ParseIntPipe) id: number) {
+    return this.appointments.remove(id);
   }
 }

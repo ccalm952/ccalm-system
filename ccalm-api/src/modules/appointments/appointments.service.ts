@@ -398,7 +398,7 @@ export class AppointmentsService {
     if (!(await this.canEdit(actor, existing))) {
       throw new ForbiddenException("只能修改自己创建的预约");
     }
-    if (existing.status !== OPEN_STATUS && existing.status !== "missed") {
+    if (existing.status !== OPEN_STATUS) {
       throw new BadRequestException("已完成的预约不能再修改");
     }
 
@@ -453,11 +453,6 @@ export class AppointmentsService {
       await tx.appointment.update({
         where: { id },
         data: {
-          status:
-            existing.status === "missed" && !isPending
-              ? OPEN_STATUS
-              : existing.status,
-          missedReason: "",
           patientId,
           visitDate,
           startTime,
@@ -479,27 +474,6 @@ export class AppointmentsService {
           data: { doctor, visitDate, startTime, endTime },
         });
       }
-    });
-    return { ok: true };
-  }
-
-  async miss(id: number, reason: string, actor: Actor) {
-    const appointment = await this.prisma.appointment.findUnique({
-      where: { id },
-    });
-    if (!appointment) throw new NotFoundException("预约不存在");
-    if (!(await this.canEdit(actor, appointment))) {
-      throw new ForbiddenException("只能操作自己创建的预约");
-    }
-    if (appointment.status !== OPEN_STATUS) {
-      throw new BadRequestException("只有预约中的记录可以标记失约");
-    }
-    if (appointment.visitId) {
-      throw new BadRequestException("已开始接诊的预约不能标记失约");
-    }
-    await this.prisma.appointment.update({
-      where: { id },
-      data: { status: "missed", missedReason: reason.trim() },
     });
     return { ok: true };
   }
@@ -558,21 +532,13 @@ export class AppointmentsService {
     return { visitId };
   }
 
-  async remove(id: number, opts?: { allowPast?: boolean }) {
+  async remove(id: number) {
     const appointment = await this.prisma.appointment.findUnique({
       where: { id },
     });
     if (!appointment) throw new NotFoundException("预约不存在");
     if (appointment.visitId) {
       throw new BadRequestException("已生成就诊记录的预约不能删除");
-    }
-    const today = dayjs().format("YYYY-MM-DD");
-    if (
-      !appointment.isPending &&
-      appointment.visitDate < today &&
-      !opts?.allowPast
-    ) {
-      throw new BadRequestException("过去的预约不能删除，请标记为失约");
     }
     await this.prisma.appointment.delete({ where: { id } });
     return { ok: true };

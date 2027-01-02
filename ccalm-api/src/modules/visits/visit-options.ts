@@ -2,18 +2,12 @@ export const VISIT_KINDS = ["first", "return"] as const;
 export type VisitKind = (typeof VISIT_KINDS)[number];
 
 /**
- * 就诊/预约状态（只有 4 个，2026-11 收敛）：
+ * 就诊状态：
  * - booked    预约（未到店、已到店未治疗都停在这一档，"到店"用 arrivedAt 表达）
  * - completed 治疗完成（写病历触发，终态）
- * - missed    已失约
  * - cancelled 已取消
  */
-export const VISIT_STATUSES = [
-  "booked",
-  "completed",
-  "missed",
-  "cancelled",
-] as const;
+export const VISIT_STATUSES = ["booked", "completed", "cancelled"] as const;
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
 
 /** 仍可挂病历/收费的“开放就诊”：只剩预约 */

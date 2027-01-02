@@ -1,4 +1,4 @@
-export type AppointmentStatus = "booked" | "completed" | "missed";
+export type AppointmentStatus = "booked" | "completed";
 
 export type AppointmentCard = {
   id: number;
