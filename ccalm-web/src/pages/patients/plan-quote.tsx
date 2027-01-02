@@ -26,16 +26,14 @@ function toNumber(raw: string): number | null {
 
 export function PlanLineQuoteInputs({
   line,
-  groupTeeth,
   onChange,
 }: {
   line: PlanLine;
-  groupTeeth: string;
   onChange: (patch: Partial<PlanLine>) => void;
 }) {
-  const quantity = planLineQuantity(line, groupTeeth);
-  const amount = planLineAmount(line, groupTeeth);
-  const listAmount = planLineListAmount(line, groupTeeth);
+  const quantity = planLineQuantity(line);
+  const amount = planLineAmount(line);
+  const listAmount = planLineListAmount(line);
   const [amountDraft, setAmountDraft] = React.useState<string | null>(null);
 
   function applyAmount(nextAmount: number) {
@@ -78,9 +76,7 @@ export function PlanLineQuoteInputs({
         type="number"
         min={1}
         step={1}
-        placeholder={String(
-          defaultPlanQuantity(line.teeth.trim() || groupTeeth),
-        )}
+        placeholder={String(defaultPlanQuantity(line.teeth))}
         className={`w-16 ${NUMBER_INPUT}`}
         value={line.quantity ?? ""}
         onChange={(e) => onChange({ quantity: toNumber(e.target.value) })}
@@ -134,10 +130,10 @@ export function PlanQuoteView({
   return (
     <div className="flex flex-col gap-2 text-muted-foreground">
       {item.lines.map((line, i) => {
-        const lineAmount = planLineAmount(line, item.teeth);
-        const qty = planLineQuantity(line, item.teeth);
-        const listAmount = planLineListAmount(line, item.teeth);
-        const hasDiscount = planLineHasDiscount(line, item.teeth);
+        const lineAmount = planLineAmount(line);
+        const qty = planLineQuantity(line);
+        const listAmount = planLineListAmount(line);
+        const hasDiscount = planLineHasDiscount(line);
         return (
           <span
             key={line.id ?? i}

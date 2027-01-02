@@ -10,6 +10,7 @@ import {
   planGroupLabel,
   planItemDoneDate,
   planLineProgress,
+  unionPlanLineTeeth,
 } from "../medical-records/record-rules";
 import {
   daysSinceVisit,
@@ -97,6 +98,7 @@ export class WorkbenchService {
                 orderBy: { sort: "asc" },
                 select: {
                   name: true,
+                  teeth: true,
                   completions: {
                     select: {
                       record: { select: { visitDate: true } },
@@ -167,6 +169,7 @@ export class WorkbenchService {
         const items = r.planItems.map((i) => {
           const lines = i.lines.map((line) => ({
             name: line.name,
+            teeth: line.teeth,
             doneDate: planItemDoneDate(
               line.completions.map((completion) => ({
                 visitDate: completion.record.visitDate,
@@ -179,7 +182,7 @@ export class WorkbenchService {
             .filter((d): d is string => d != null)
             .sort();
           return {
-            teeth: i.teeth,
+            teeth: unionPlanLineTeeth(lines) || i.teeth,
             text: planGroupLabel(i.lines),
             lines,
             doneDate:

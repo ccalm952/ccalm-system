@@ -36,7 +36,7 @@ describe("courseChargeItems", () => {
         {
           feeItemId: 1,
           name: "固定桥修复",
-          teeth: "14,15,17",
+          teeth: "",
           unitPrice: 600,
           quantity: 8,
           amount: 4800,
@@ -55,7 +55,7 @@ describe("courseChargeItems", () => {
     });
   });
 
-  it("未填数量时按牙位颗数，无合法牙位为 1；未报价明细不计入并计数", () => {
+  it("未填数量时按本行牙位颗数，无牙位为 1；未报价明细不计入并计数", () => {
     expect(
       courseChargeItems([
         {
@@ -90,10 +90,10 @@ describe("courseChargeItems", () => {
         {
           feeItemId: 3,
           name: "根管治疗",
-          teeth: "14,15,17",
+          teeth: "",
           unitPrice: 800,
-          quantity: 3,
-          amount: 2400,
+          quantity: 1,
+          amount: 800,
         },
         {
           feeItemId: 4,
@@ -105,7 +105,7 @@ describe("courseChargeItems", () => {
         },
       ],
       unquotedCount: 1,
-      receivable: 2700,
+      receivable: 1100,
     });
   });
 
@@ -158,7 +158,7 @@ describe("courseChargeItems", () => {
         {
           feeItemId: 7,
           name: "树脂充填",
-          teeth: "11",
+          teeth: "",
           unitPrice: 200,
           quantity: 1,
           amount: 200,

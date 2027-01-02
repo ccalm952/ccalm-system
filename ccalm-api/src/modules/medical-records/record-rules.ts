@@ -54,23 +54,20 @@ export function normalizeTeethFdiString(raw: string): string {
   return [...new Set(parts)].sort((a, b) => Number(a) - Number(b)).join(",");
 }
 
-/** 明细牙位须为组牙位子集（空明细牙位表示整组） */
-export function isTeethSubsetOfGroup(
-  lineTeeth: string,
-  groupTeeth: string,
-): boolean {
-  if (!lineTeeth) return true;
-  const group = new Set(
-    groupTeeth
-      .split(",")
-      .map((p) => p.trim())
-      .filter(Boolean),
+/** 明细牙位的并集，保存时写入组牙位供工作台展示 */
+export function unionPlanLineTeeth(
+  lines: readonly { teeth: string }[],
+): string {
+  return normalizeTeethFdiString(
+    lines
+      .flatMap((line) =>
+        line.teeth
+          .split(",")
+          .map((part) => part.trim())
+          .filter(Boolean),
+      )
+      .join(","),
   );
-  return lineTeeth
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .every((t) => group.has(t));
 }
 
 /** 报价数量默认取牙位颗数（半角逗号分隔的两位 FDI），否则 1 */
@@ -260,13 +257,11 @@ function normalizePlanLine(e: {
   };
 }
 
-/** 治疗计划组：牙位 + 收费明细；丢掉无牙位且无明细的空组 */
+/** 治疗计划组：明细牙位并集写入组牙位；丢掉无明细的空组 */
 export function normalizePlanItems(raw: unknown): PlanItemInput[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .map((e: { id?: unknown; teeth?: unknown; lines?: unknown }) => {
-      const teeth =
-        typeof e?.teeth === "string" ? normalizeTeethFdiString(e.teeth) : "";
       const rawLines = Array.isArray(e?.lines) ? e.lines : [];
       const lines = rawLines
         .map((line: unknown) =>
@@ -275,11 +270,11 @@ export function normalizePlanItems(raw: unknown): PlanItemInput[] {
         .filter((line): line is PlanLineInput => line != null);
       return {
         id: Number.isInteger(e?.id) ? (e.id as number) : null,
-        teeth,
+        teeth: unionPlanLineTeeth(lines),
         lines,
       };
     })
-    .filter((e) => e.teeth || e.lines.length);
+    .filter((e) => e.lines.length);
 }
 
 /** 组展示名：明细名称用全角逗号拼接 */

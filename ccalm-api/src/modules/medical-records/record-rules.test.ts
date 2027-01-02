@@ -89,7 +89,7 @@ describe("normalizePlanItems", () => {
     ).toEqual([
       {
         id: 5,
-        teeth: "17,18",
+        teeth: "17",
         lines: [
           {
             id: 9,
@@ -146,7 +146,7 @@ describe("normalizePlanItems", () => {
     ).toEqual([null, null]);
   });
 
-  it("保留合法报价，去掉负价和无效折扣，组外牙位明细交给保存校验", () => {
+  it("保留合法报价，去掉负价和无效折扣，组牙位取明细并集", () => {
     expect(
       normalizePlanItems([
         {
@@ -181,7 +181,7 @@ describe("normalizePlanItems", () => {
     ).toEqual([
       {
         id: null,
-        teeth: "17",
+        teeth: "17,18",
         lines: [
           {
             id: null,

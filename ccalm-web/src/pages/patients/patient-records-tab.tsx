@@ -421,7 +421,7 @@ function RecordBody({
         content = (
           <ToothEntriesView
             entries={record.treatmentPlan}
-            hideGroupTeethOnNarrow
+            hideGroupTeeth
             hideText
             renderExtra={(index) => {
               const item = record.treatmentPlan[index];

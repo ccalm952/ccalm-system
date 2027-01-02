@@ -12,6 +12,7 @@ export function ToothEntriesField<T extends ToothEntry>({
   onValueChange,
   renderDetail,
   phraseField,
+  label,
 }: {
   value: T[];
   onValueChange: (v: T[]) => void;
@@ -23,6 +24,7 @@ export function ToothEntriesField<T extends ToothEntry>({
     update: (patch: Partial<T>) => void,
     index: number,
   ) => React.ReactNode;
+  label?: React.ReactNode;
 }) {
   const entries = value.length ? value : [{ teeth: "", text: "" } as T];
 
@@ -34,6 +36,19 @@ export function ToothEntriesField<T extends ToothEntry>({
 
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex w-full items-center justify-between gap-2">
+        {label}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            onValueChange([...entries, { teeth: "", text: "" } as T])
+          }
+        >
+          <Plus className="size-3.5" />
+          添加牙位
+        </Button>
+      </div>
       {entries.map((entry, index) => (
         <div key={index} className="flex items-stretch gap-2">
           <ToothPositionField
@@ -63,18 +78,6 @@ export function ToothEntriesField<T extends ToothEntry>({
           </Button>
         </div>
       ))}
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            onValueChange([...entries, { teeth: "", text: "" } as T])
-          }
-        >
-          <Plus className="size-3.5" />
-          添加牙位
-        </Button>
-      </div>
     </div>
   );
 }
@@ -84,7 +87,7 @@ export function ToothEntriesView({
   renderExtra,
   renderBelow,
   renderDetail,
-  hideGroupTeethOnNarrow,
+  hideGroupTeeth,
   hideText,
   highlightRows,
 }: {
@@ -92,8 +95,8 @@ export function ToothEntriesView({
   renderExtra?: (index: number) => React.ReactNode;
   renderDetail?: (index: number) => React.ReactNode;
   renderBelow?: (index: number) => React.ReactNode;
-  /** 窄屏只显示收费明细时，隐藏计划组级牙位 */
-  hideGroupTeethOnNarrow?: boolean;
+  /** 治疗计划只显示明细牙位 */
+  hideGroupTeeth?: boolean;
   /** 治疗计划组已用明细报价展示时，隐藏组级项目名拼接 */
   hideText?: boolean;
   /** 处置行加浅色背景，便于与上下字段区分 */
@@ -109,22 +112,18 @@ export function ToothEntriesView({
       {entries.map((entry, index) => (
         <div key={index} className="flex flex-col gap-2">
           <div className="flex min-h-10 flex-col gap-2 md:flex-row md:items-center">
-            <div
-              className={
-                hideGroupTeethOnNarrow
-                  ? "hidden w-40 shrink-0 items-center justify-center self-center md:flex"
-                  : "flex w-40 shrink-0 items-center justify-center self-center"
-              }
-            >
-              {entry.teeth ? (
-                <ToothPositionField
-                  large
-                  readOnly
-                  value={entry.teeth}
-                  onValueChange={() => {}}
-                />
-              ) : null}
-            </div>
+            {hideGroupTeeth ? null : (
+              <div className="flex w-40 shrink-0 items-center justify-center self-center">
+                {entry.teeth ? (
+                  <ToothPositionField
+                    large
+                    readOnly
+                    value={entry.teeth}
+                    onValueChange={() => {}}
+                  />
+                ) : null}
+              </div>
+            )}
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {hideText ? null : (
                 <span className="whitespace-pre-wrap">{entry.text}</span>

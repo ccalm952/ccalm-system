@@ -129,6 +129,7 @@ function fieldContent(
     return record.treatmentPlan.length ? (
       <ToothEntriesView
         entries={record.treatmentPlan}
+        hideGroupTeeth
         hideText
         renderDetail={(index) => (
           <PlanQuoteView item={record.treatmentPlan[index]} />
